@@ -1,0 +1,45 @@
+import Link from 'next/link';
+import { ctx } from '@/lib/company';
+import { signOut } from '@/app/actions';
+import LangButton from '@/app/LangButton';
+import Nav from './Nav';
+
+export default async function CompanyLayout({ children, params }: { children: React.ReactNode; params: Promise<{ cid: string }> }) {
+  const { cid } = await params;
+  const { sb, lang, T, company, role, user } = await ctx(cid);
+  const { data: mine } = await sb.from('company_members').select('company_id, companies(name, name_ar)').eq('user_id', user!.id);
+  const nm = (c: { name: string; name_ar: string | null }) => (lang === 'ar' ? c.name_ar || c.name : c.name);
+  return (
+    <div className="app">
+      <nav className="side" aria-label="Main">
+        <Link className="logo" href={`/c/${cid}`}><i />{T('appName')}</Link>
+        <Nav cid={cid} groups={[
+          { items: [['', T('dashboard')]] },
+          { title: T('gBooks'), items: [['journals', T('journals')], ['banks', T('banks')]] },
+          { title: T('gSetup'), items: [['projects', T('projects')], ['contacts', T('contacts')], ['accounts', T('accounts')]] },
+          { title: T('gReports'), items: [['reports/trial-balance', T('trialBalance')]] },
+        ]} />
+        <div className="sp" />
+        <form action={signOut}><button className="btn sm" type="submit" style={{ width: '100%', background: 'transparent', color: '#d6d6d0', borderColor: '#333' }}>{T('signOut')}</button></form>
+      </nav>
+      <div className="main">
+        <header className="top">
+          <div className="co">{nm(company)}<small>{company.trn ? `TRN ${company.trn}` : company.base_currency} · {T(role)}</small></div>
+          <div className="grow" />
+          {mine && mine.length > 1 && (
+            <details className="sw">
+              <summary className="btn">{T('switchCo')}</summary>
+              <div className="swl">{mine.map((m) => {
+                const c = m.companies as unknown as { name: string; name_ar: string | null } | null;
+                return <Link key={m.company_id} href={`/c/${m.company_id}`}>{c ? nm(c) : m.company_id}</Link>;
+              })}<Link href="/onboarding">{T('addCompany')}</Link></div>
+            </details>
+          )}
+          {(!mine || mine.length <= 1) && <Link className="btn" href="/onboarding">{T('addCompany')}</Link>}
+          <LangButton lang={lang} />
+        </header>
+        <main className="view">{children}</main>
+      </div>
+    </div>
+  );
+}
