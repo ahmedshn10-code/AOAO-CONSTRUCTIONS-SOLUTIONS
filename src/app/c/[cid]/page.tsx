@@ -1,59 +1,132 @@
 import Link from 'next/link';
 import { ctx, today } from '@/lib/company';
 import { money } from '@/lib/i18n';
-import { kindLabel } from '@/lib/docs';
+import { kindLabel, type Kind } from '@/lib/docs';
 
+type Doc = { id: string; kind: Kind; number: string; status: string; doc_date: string; due_date: string | null; total: number; due: number; contact_name: string | null };
+type Tile = { href: string; title: string; main: string; sub?: string; warn?: string; add?: string; addLabel?: string; hl?: boolean };
+
+/** Home page: one tile per part of the company, each with its key numbers, a link in and a quick "new" button. */
 export default async function Dashboard({ params }: { params: Promise<{ cid: string }> }) {
   const { cid } = await params;
   const { sb, T, lang, canPost, canDraft } = await ctx(cid);
   const to = today();
-  const [{ data: bal }, { count }, { data: open }, { data: waiting }, { data: kids }] = await Promise.all([
+  const month = `${to.slice(0, 7)}-01`;
+  const quarter = `${to.slice(0, 4)}-${String(Math.floor((Number(to.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
+  const [{ data: bal }, { data: docsRaw }, { data: pays }, { data: banks }, { data: projects }, { data: contacts }, { data: people }, { count: journals }, { data: vatLines }] = await Promise.all([
     sb.rpc('account_balances', { p_company: cid, p_from: `${to.slice(0, 4)}-01-01`, p_to: to }),
-    sb.from('journal_entries').select('id', { count: 'exact', head: true }).eq('company_id', cid),
-    sb.from('doc_list').select('kind, due, due_date').eq('company_id', cid).eq('status', 'posted').in('kind', ['invoice', 'ipc', 'bill', 'sc_ipc']).gt('due', 0),
-    sb.from('doc_list').select('id, kind, number, contact_name, total').eq('company_id', cid).eq('status', 'submitted').order('doc_date').limit(20),
-    sb.from('bank_accounts').select('account_id').eq('company_id', cid),
+    sb.from('doc_list').select('id, kind, number, status, doc_date, due_date, total, due, contact_name').eq('company_id', cid).neq('status', 'draft').order('doc_date', { ascending: false }).limit(5000),
+    sb.from('payments').select('kind, amount').eq('company_id', cid).gte('pay_date', month),
+    sb.from('bank_accounts').select('account_id, kind').eq('company_id', cid),
+    sb.from('projects').select('status, contract_value').eq('company_id', cid),
+    sb.from('contacts').select('kind').eq('company_id', cid),
+    sb.rpc('company_people', { p_company: cid }),
+    sb.from('journal_entries').select('id', { count: 'exact', head: true }).eq('company_id', cid).in('source_type', ['manual', 'opening']),
+    sb.from('doc_lines').select('vat, docs!inner(kind, status, doc_date)').eq('company_id', cid).eq('docs.status', 'posted').gte('docs.doc_date', quarter).lte('docs.doc_date', to).limit(20000),
   ]);
+
   type B = { account_id: string; type: string; system_key: string | null; period_debit: number; period_credit: number; closing: number };
   const rows = (bal ?? []) as B[];
-  const close = (keys: string[]) => rows.filter((r) => keys.includes(r.system_key ?? '')).reduce((s, r) => s + Number(r.closing), 0);
-  const ar = close(['ar']), ap = -close(['ap']), retR = close(['ret_recv']), retP = -close(['ret_pay']);
+  const closing = new Map(rows.map((r) => [r.account_id, Number(r.closing)]));
+  const bankRows = (banks ?? []) as { account_id: string; kind: string }[];
+  const sumBanks = (k: string) => bankRows.filter((b) => b.kind === k).reduce((s, b) => s + (closing.get(b.account_id) ?? 0), 0);
+  const key = (k: string) => rows.filter((r) => r.system_key === k).reduce((s, r) => s + Number(r.closing), 0);
+  const ar = key('ar'), ap = -key('ap'), retR = key('ret_recv'), retP = -key('ret_pay');
   const rev = rows.filter((r) => r.type === 'income').reduce((s, r) => s + Number(r.period_credit) - Number(r.period_debit), 0);
   const cost = rows.filter((r) => r.type === 'expense').reduce((s, r) => s + Number(r.period_debit) - Number(r.period_credit), 0);
-  const docs = (open ?? []) as { kind: string; due: number; due_date: string | null }[];
-  const overdue = (kinds: string[]) => docs.filter((d) => kinds.includes(d.kind) && d.due_date && d.due_date < to).reduce((s, d) => s + Number(d.due), 0);
-  const odR = overdue(['invoice', 'ipc']), odP = overdue(['bill', 'sc_ipc']);
-  // cash = the bank and petty cash parents plus every bank or petty cash account under them
-  const kidSet = new Set(((kids ?? []) as { account_id: string }[]).map((k) => k.account_id));
-  const cashTotal = close(['bank', 'petty']) + rows.filter((r) => kidSet.has(r.account_id)).reduce((s, r) => s + Number(r.closing), 0);
+
+  const docs = (docsRaw ?? []) as Doc[];
+  const posted = (k: Kind) => docs.filter((d) => d.kind === k && d.status === 'posted');
+  const due = (k: Kind) => posted(k).reduce((s, d) => s + Number(d.due), 0);
+  const late = (k: Kind) => posted(k).filter((d) => Number(d.due) > 0 && d.due_date && d.due_date < to).reduce((s, d) => s + Number(d.due), 0);
+  const thisMonth = (k: Kind) => posted(k).filter((d) => d.doc_date >= month).reduce((s, d) => s + Number(d.total), 0);
+  const waiting = docs.filter((d) => d.status === 'submitted');
+  const in14 = new Date(Date.parse(`${to}T00:00:00Z`) + 14 * 864e5).toISOString().slice(0, 10);
+  const dueSoon = docs.filter((d) => d.status === 'posted' && (d.kind === 'bill' || d.kind === 'sc_ipc') && Number(d.due) > 0 && d.due_date && d.due_date <= in14)
+    .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''));
+
+  const P = (pays ?? []) as { kind: string; amount: number }[];
+  const received = P.filter((p) => p.kind === 'receipt').reduce((s, p) => s + Number(p.amount), 0);
+  const paidOut = P.filter((p) => p.kind === 'payment').reduce((s, p) => s + Number(p.amount), 0);
+  const active = ((projects ?? []) as { status: string; contract_value: number }[]).filter((p) => p.status === 'active');
+  const ct = (contacts ?? []) as { kind: string }[];
+
+  let vatOut = 0, vatIn = 0;
+  for (const l of (vatLines ?? []) as unknown as { vat: number; docs: { kind: string } }[]) {
+    const k = l.docs.kind; const s = k === 'credit_note' || k === 'debit_note' ? -1 : 1;
+    if (k === 'invoice' || k === 'ipc' || k === 'credit_note') vatOut += s * Number(l.vat); else vatIn += s * Number(l.vat);
+  }
+
+  const aed = (v: number) => `AED ${money(v)}`;
+  const c = `/c/${cid}`;
+  const K = (k: Kind) => kindLabel(k, lang, true);
+  const lateNote = (k: Kind) => (late(k) ? `${T('overdue')} ${money(late(k))}` : undefined);
+  const groups: { title: string; tiles: Tile[] }[] = [
+    { title: T('gSales'), tiles: [
+      { href: `${c}/docs/ipc`, title: K('ipc'), main: aed(due('ipc')), sub: `${T('due')} · ${posted('ipc').length} ${T('docsCount')}`, warn: lateNote('ipc'), add: canPost ? `${c}/docs/ipc/new` : undefined },
+      { href: `${c}/docs/invoice`, title: K('invoice'), main: aed(due('invoice')), sub: `${T('due')} · ${posted('invoice').length} ${T('docsCount')}`, warn: lateNote('invoice'), add: canPost ? `${c}/docs/invoice/new` : undefined },
+      { href: `${c}/payments/receipt`, title: T('receipts'), main: aed(received), sub: T('receivedThisMonth'), add: canPost ? `${c}/payments/receipt/new` : undefined },
+      { href: `${c}/docs/credit_note`, title: K('credit_note'), main: aed(thisMonth('credit_note')), sub: T('thisMonthLabel'), add: canPost ? `${c}/docs/credit_note/new` : undefined },
+    ] },
+    { title: T('gPurchases'), tiles: [
+      { href: `${c}/docs/sc_ipc`, title: K('sc_ipc'), main: aed(due('sc_ipc')), sub: `${T('due')} · ${posted('sc_ipc').length} ${T('docsCount')}`, warn: lateNote('sc_ipc'), add: canDraft ? `${c}/docs/sc_ipc/new` : undefined },
+      { href: `${c}/docs/bill`, title: K('bill'), main: aed(due('bill')), sub: `${T('due')} · ${posted('bill').length} ${T('docsCount')}`, warn: lateNote('bill'), add: canDraft ? `${c}/docs/bill/new` : undefined },
+      { href: `${c}/docs/expense`, title: K('expense'), main: aed(thisMonth('expense')), sub: T('spentThisMonth'), add: canDraft ? `${c}/docs/expense/new` : undefined },
+      { href: `${c}/payments/payment`, title: T('payments'), main: aed(paidOut), sub: T('paidThisMonth'), add: canPost ? `${c}/payments/payment/new` : undefined },
+    ] },
+    { title: T('gMoney'), tiles: [
+      { href: `${c}/banks`, title: T('bankTotal'), main: aed(sumBanks('bank')), sub: `${bankRows.filter((b) => b.kind === 'bank').length} ${T('accountsCount')}`, hl: true },
+      { href: `${c}/banks`, title: T('pettyTotal'), main: aed(sumBanks('petty')), sub: `${bankRows.filter((b) => b.kind === 'petty').length} ${T('accountsCount')}` },
+      { href: `${c}/reports/aging`, title: T('receivable'), main: aed(ar), sub: `${T('retentionReceivable')} ${money(retR)}` },
+      { href: `${c}/reports/aging?side=payable`, title: T('payable'), main: aed(ap), sub: `${T('retentionPayable')} ${money(retP)}` },
+    ] },
+    { title: T('gCompany'), tiles: [
+      { href: `${c}/reports/projects`, title: T('projects'), main: `${active.length} ${T('activeCount')}`, sub: `${T('contract')} ${money(active.reduce((s, p) => s + Number(p.contract_value), 0))}`, add: canPost ? `${c}/projects` : undefined, addLabel: T('add') },
+      { href: `${c}/contacts`, title: T('contacts'), main: `${ct.filter((x) => x.kind === 'customer').length} · ${ct.filter((x) => x.kind === 'vendor').length}`, sub: `${T('customer')} · ${T('vendor')}`, add: canPost ? `${c}/contacts` : undefined, addLabel: T('add') },
+      { href: `${c}/reports/vat`, title: T('vatReturn'), main: aed(vatOut - vatIn), sub: T('thisQuarter') },
+      { href: `${c}/settings`, title: T('settings'), main: `${(people ?? []).length} ${T('usersCount')}`, sub: T('settingsSub') },
+    ] },
+    { title: T('gReports'), tiles: [
+      { href: `${c}/reports/pl`, title: T('pl'), main: aed(rev - cost), sub: `${T('revenue')} ${money(rev)} · ${T('costs')} ${money(cost)}`, hl: true },
+      { href: `${c}/reports/bs`, title: T('bs'), main: '→', sub: T('bsSub') },
+      { href: `${c}/reports/statement`, title: T('statement'), main: '→', sub: T('statementSub') },
+      { href: `${c}/journals`, title: T('journals'), main: `${journals ?? 0}`, sub: T('manualJournals'), add: canPost ? `${c}/journals/new` : undefined },
+    ] },
+  ];
+
   return (
     <>
-      <div className="head"><h1>{T('dashboard')}</h1>
-        <div className="tools">
-          {canPost && <Link className="btn y" href={`/c/${cid}/docs/ipc/new`}>+ {kindLabel('ipc', lang)}</Link>}
-          {canPost && <Link className="btn" href={`/c/${cid}/payments/receipt/new`}>+ {T('newReceipt')}</Link>}
-          {canDraft && <Link className="btn" href={`/c/${cid}/docs/bill/new`}>+ {kindLabel('bill', lang)}</Link>}
-          {canDraft && <Link className="btn" href={`/c/${cid}/docs/expense/new`}>+ {kindLabel('expense', lang)}</Link>}
-        </div></div>
-      {!count && (
-        <div className="empty"><h2>{T('welcome')}</h2><p className="note">{T('nextSteps')}</p>
-          <div className="tools"><Link className="btn y" href={`/c/${cid}/banks`}>{T('banks')}</Link><Link className="btn" href={`/c/${cid}/contacts`}>{T('contacts')}</Link><Link className="btn" href={`/c/${cid}/projects`}>{T('projects')}</Link><Link className="btn" href={`/c/${cid}/journals/new?type=opening`}>{T('opening')}</Link></div></div>
+      <div className="head"><h1>{T('dashboard')}</h1></div>
+      {(waiting.length > 0 || dueSoon.length > 0) && (
+        <div className="alerts">
+          {waiting.length > 0 && canPost && (
+            <div className="alert"><b>{T('waitingApproval')} ({waiting.length})</b>
+              {waiting.slice(0, 5).map((w) => <Link key={w.id} href={`${c}/docs/${w.kind}/${w.id}`}>{w.number} · {w.contact_name} · {money(w.total)}</Link>)}</div>
+          )}
+          {dueSoon.length > 0 && (
+            <div className="alert"><b>{T('dueSoon')} ({dueSoon.length})</b>
+              {dueSoon.slice(0, 5).map((d) => <Link key={d.id} href={`${c}/docs/${d.kind}/${d.id}`}>{d.due_date} · {d.number} · {d.contact_name} · {money(d.due)}</Link>)}</div>
+          )}
+        </div>
       )}
-      <div className="kpis">
-        <div className="kpi hl"><span>{T('cash')}</span><b>AED {money(cashTotal)}</b></div>
-        <Link className="kpi" href={`/c/${cid}/reports/aging`}><span>{T('receivable')}</span><b>AED {money(ar)}</b>{odR > 0 && <small className="neg">{T('overdue')} {money(odR)}</small>}</Link>
-        <Link className="kpi" href={`/c/${cid}/reports/aging?side=payable`}><span>{T('payable')}</span><b>AED {money(ap)}</b>{odP > 0 && <small className="neg">{T('overdue')} {money(odP)}</small>}</Link>
-        <div className="kpi"><span>{T('retentionReceivable')}</span><b>AED {money(retR)}</b></div>
-        <div className="kpi"><span>{T('retentionPayable')}</span><b>AED {money(retP)}</b></div>
-        <div className="kpi"><span>{T('revenue')}</span><b>AED {money(rev)}</b></div>
-        <div className="kpi"><span>{T('costs')}</span><b>AED {money(cost)}</b></div>
-        <Link className="kpi" href={`/c/${cid}/reports/pl`}><span>{T('profit')}</span><b className={rev - cost < 0 ? 'neg' : ''}>AED {money(rev - cost)}</b></Link>
-      </div>
-      {waiting && waiting.length > 0 && (
-        <section><h2>{T('waitingApproval')}</h2>
-          <div className="tw"><table><tbody>{waiting.map((w) => <tr key={w.id}><td><Link href={`/c/${cid}/docs/${w.kind}/${w.id}`}><b>{w.number}</b></Link> <span className="tag">{kindLabel(w.kind, lang)}</span></td><td>{w.contact_name}</td><td className="n">{money(w.total)}</td></tr>)}</tbody></table></div>
+      {groups.map((g) => (
+        <section key={g.title} className="tgroup">
+          <h2>{g.title}</h2>
+          <div className="tiles">
+            {g.tiles.map((t) => (
+              <div key={t.title + t.href} className={`tile${t.hl ? ' hl' : ''}`}>
+                <Link href={t.href} className="tlink">
+                  <span className="tt">{t.title}</span>
+                  <b className="tm">{t.main}</b>
+                  {t.sub && <small>{t.sub}</small>}
+                  {t.warn && <small className="neg">{t.warn}</small>}
+                </Link>
+                {t.add && <Link className="tadd" href={t.add}>+ {t.addLabel ?? T('newDoc')}</Link>}
+              </div>
+            ))}
+          </div>
         </section>
-      )}
+      ))}
     </>
   );
 }
