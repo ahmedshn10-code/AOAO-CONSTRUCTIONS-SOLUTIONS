@@ -35,6 +35,25 @@ export async function signUp(f: FormData) {
   redirect('/');
 }
 
+export async function requestReset(f: FormData) {
+  const sb = await supabaseServer();
+  const h = await headers();
+  const origin = h.get('origin') ?? `https://${h.get('host')}`;
+  const { error } = await sb.auth.resetPasswordForEmail(str(f, 'email'), { redirectTo: `${origin}/auth/callback?next=/reset` });
+  if (error) back('/login?mode=reset', error.message);
+  redirect('/login?sent=2');
+}
+
+export async function setNewPassword(f: FormData) {
+  const sb = await supabaseServer();
+  const pw = String(f.get('password') ?? '');
+  if (pw.length < 8) back('/reset', 'Password must be at least 8 characters');
+  if (pw !== String(f.get('confirm') ?? '')) back('/reset', 'The two passwords do not match');
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if (error) back('/reset', error.message);
+  redirect('/');
+}
+
 export async function signOut() {
   const sb = await supabaseServer();
   await sb.auth.signOut();

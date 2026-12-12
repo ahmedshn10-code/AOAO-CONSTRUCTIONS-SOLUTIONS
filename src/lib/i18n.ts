@@ -273,6 +273,13 @@ const D = {
   costByCode: ['Cost by cost code', 'التكلفة حسب البند'],
   retentionReceivable: ['Retention receivable', 'محتجزات لدى العملاء'],
   retentionPayable: ['Retention payable', 'محتجزات للباطن'],
+  forgotPassword: ['Forgot your password?', 'نسيت كلمة السر؟'],
+  resetTitle: ['Reset password', 'استرجاع كلمة السر'],
+  resetHint: ['Enter your email and we will send you a link to choose a new password.', 'اكتب إيميلك وهنبعتلك رابط تختار منه كلمة سر جديدة.'],
+  sendResetLink: ['Send link', 'ابعت الرابط'],
+  resetSent: ['If that email has an account, a reset link is on its way. Open it on this device.', 'لو الإيميل ده عليه حساب، هيوصلك رابط دلوقتي. افتحه من نفس الجهاز.'],
+  newPassword: ['New password', 'كلمة السر الجديدة'],
+  confirmPassword: ['Repeat the new password', 'اكتب كلمة السر تاني'],
   waitingApproval: ['Waiting for your approval', 'مستنية موافقتك'],
 } as const;
 
