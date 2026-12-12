@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ctx } from '@/lib/company';
+import { kindLabel } from '@/lib/docs';
 import { signOut } from '@/app/actions';
 import LangButton from '@/app/LangButton';
 import Nav from './Nav';
@@ -7,17 +8,20 @@ import Nav from './Nav';
 export default async function CompanyLayout({ children, params }: { children: React.ReactNode; params: Promise<{ cid: string }> }) {
   const { cid } = await params;
   const { sb, lang, T, company, role, user } = await ctx(cid);
-  const { data: mine } = await sb.from('company_members').select('company_id, companies(name, name_ar)').eq('user_id', user!.id);
+  const { data: mine } = await sb.from('company_members').select('company_id, companies(name, name_ar)').eq('user_id', user.id);
   const nm = (c: { name: string; name_ar: string | null }) => (lang === 'ar' ? c.name_ar || c.name : c.name);
+  const k = (x: Parameters<typeof kindLabel>[0]) => kindLabel(x, lang, true);
   return (
     <div className="app">
       <nav className="side" aria-label="Main">
         <Link className="logo" href={`/c/${cid}`}><i />{T('appName')}</Link>
         <Nav cid={cid} groups={[
           { items: [['', T('dashboard')]] },
-          { title: T('gBooks'), items: [['journals', T('journals')], ['banks', T('banks')]] },
-          { title: T('gSetup'), items: [['projects', T('projects')], ['contacts', T('contacts')], ['accounts', T('accounts')]] },
-          { title: T('gReports'), items: [['reports/trial-balance', T('trialBalance')]] },
+          { title: T('gSales'), items: [['docs/ipc', k('ipc')], ['docs/invoice', k('invoice')], ['docs/credit_note', k('credit_note')], ['payments/receipt', T('receipts')]] },
+          { title: T('gPurchases'), items: [['docs/sc_ipc', k('sc_ipc')], ['docs/bill', k('bill')], ['docs/debit_note', k('debit_note')], ['docs/expense', k('expense')], ['payments/payment', T('payments')]] },
+          { title: T('gBooks'), items: [['banks', T('banks')], ['journals', T('journals')]] },
+          { title: T('gReports'), items: [['reports/pl', T('pl')], ['reports/bs', T('bs')], ['reports/projects', T('projectReport')], ['reports/aging', T('aging')], ['reports/statement', T('statement')], ['reports/ledger', T('ledger')], ['reports/vat', T('vatReturn')], ['reports/trial-balance', T('trialBalance')]] },
+          { title: T('gSetup'), items: [['projects', T('projects')], ['contacts', T('contacts')], ['accounts', T('accounts')], ['settings', T('settings')]] },
         ]} />
         <div className="sp" />
         <form action={signOut}><button className="btn sm" type="submit" style={{ width: '100%', background: 'transparent', color: '#d6d6d0', borderColor: '#333' }}>{T('signOut')}</button></form>

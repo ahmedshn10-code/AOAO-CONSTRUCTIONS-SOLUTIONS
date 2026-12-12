@@ -22,8 +22,8 @@ export default async function Journals({ params, searchParams }: { params: Promi
             const ls = j.journal_lines as unknown as L[];
             return (
               <tbody key={j.id}>
-                <tr><td><b>{j.number}</b></td><td className="n" style={{ textAlign: 'start' }}>{j.entry_date}</td><td colSpan={3}>{j.memo} <span className="tag">{T(j.source_type === 'opening' ? 'opening' : 'manual')}</span></td>
-                  <td>{canPost && <form action={deleteJournal.bind(null, cid, j.id)}><button className="btn sm del" type="submit">{T('del')}</button></form>}</td></tr>
+                <tr><td><b>{j.number}</b></td><td className="n" style={{ textAlign: 'start' }}>{j.entry_date}</td><td colSpan={3}>{j.memo} <span className="tag">{T((['opening', 'doc', 'payment', 'transfer'].includes(j.source_type) ? j.source_type : 'manual') as 'manual')}</span></td>
+                  <td>{canPost && !['doc', 'payment'].includes(j.source_type) && <form action={deleteJournal.bind(null, cid, j.id)}><button className="btn sm del" type="submit">{T('del')}</button></form>}</td></tr>
                 {ls.map((l, i) => <tr key={i}><td /><td /><td>{l.accounts.code} {lang === 'ar' ? l.accounts.name_ar || l.accounts.name : l.accounts.name}</td><td className="n">{Number(l.debit) ? money(l.debit) : ''}</td><td className="n">{Number(l.credit) ? money(l.credit) : ''}</td><td /></tr>)}
               </tbody>
             );

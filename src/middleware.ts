@@ -15,7 +15,9 @@ export async function middleware(request: NextRequest) {
       },
     },
   });
-  const { data: { user } } = await supabase.auth.getUser();
+  // getClaims verifies the token (locally when the project uses signing keys) and refreshes the session cookie.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub;
   const path = request.nextUrl.pathname;
   if (!user && !PUBLIC.some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone();

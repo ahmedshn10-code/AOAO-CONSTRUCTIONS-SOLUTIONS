@@ -1,5 +1,5 @@
 'use server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -7,6 +7,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 const back = (path: string, err?: string) => redirect(err ? `${path}${path.includes('?') ? '&' : '?'}e=${encodeURIComponent(err)}` : path);
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const num = (f: FormData, k: string) => Number(f.get(k) || 0);
+const okId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 
 export async function setLang(lang: string) {
   (await cookies()).set('lang', lang === 'en' ? 'en' : 'ar', { path: '/', maxAge: 60 * 60 * 24 * 365 });
@@ -22,10 +23,12 @@ export async function signIn(f: FormData) {
 
 export async function signUp(f: FormData) {
   const sb = await supabaseServer();
+  const h = await headers();
+  const origin = h.get('origin') ?? `https://${h.get('host')}`;
   const { data, error } = await sb.auth.signUp({
     email: str(f, 'email'),
     password: String(f.get('password')),
-    options: { data: { full_name: str(f, 'full_name') } },
+    options: { data: { full_name: str(f, 'full_name') }, emailRedirectTo: `${origin}/auth/callback` },
   });
   if (error) back('/login?mode=up', error.message);
   if (!data.session) redirect('/login?sent=1');
@@ -48,6 +51,14 @@ export async function createCompany(f: FormData) {
 export async function addAccount(cid: string, f: FormData) {
   const sb = await supabaseServer();
   const { error } = await sb.from('accounts').insert({ company_id: cid, code: str(f, 'code'), name: str(f, 'name'), name_ar: str(f, 'name_ar') || null, type: str(f, 'type') });
+  if (error) back(`/c/${cid}/accounts`, error.message);
+  revalidatePath(`/c/${cid}/accounts`);
+  back(`/c/${cid}/accounts`);
+}
+
+export async function toggleAccount(cid: string, id: string, active: boolean) {
+  const sb = await supabaseServer();
+  const { error } = await sb.from('accounts').update({ is_active: active }).eq('id', id).eq('company_id', cid);
   if (error) back(`/c/${cid}/accounts`, error.message);
   revalidatePath(`/c/${cid}/accounts`);
   back(`/c/${cid}/accounts`);
@@ -88,12 +99,35 @@ export async function addProject(cid: string, f: FormData) {
   back(`/c/${cid}/projects`);
 }
 
+export async function updateProject(cid: string, id: string, f: FormData) {
+  const sb = await supabaseServer();
+  const { error } = await sb.from('projects').update({
+    contract_value: num(f, 'contract'), budget: num(f, 'budget'), progress: num(f, 'progress'), status: str(f, 'status') || 'active',
+  }).eq('id', id).eq('company_id', cid);
+  if (error) back(`/c/${cid}/projects`, error.message);
+  revalidatePath(`/c/${cid}/projects`);
+  back(`/c/${cid}/projects`);
+}
+
 export async function addBank(cid: string, f: FormData) {
   const sb = await supabaseServer();
-  const { error } = await sb.rpc('create_bank_account', { p_company: cid, p_name: str(f, 'name'), p_bank: str(f, 'bank') || null, p_iban: str(f, 'iban') || null });
+  const { error } = await sb.rpc('create_cash_account', {
+    p_company: cid, p_name: str(f, 'name'), p_kind: str(f, 'kind') || 'bank',
+    p_bank: str(f, 'bank') || null, p_iban: str(f, 'iban') || null, p_custodian: str(f, 'custodian') || null,
+  });
   if (error) back(`/c/${cid}/banks`, error.message);
   revalidatePath(`/c/${cid}/banks`);
   back(`/c/${cid}/banks`);
+}
+
+export async function postTransfer(cid: string, f: FormData) {
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc('post_transfer', {
+    p_company: cid, p_date: str(f, 'date'), p_from: str(f, 'from'), p_to: str(f, 'to'), p_amount: num(f, 'amount'), p_memo: str(f, 'memo') || null,
+  });
+  if (error) back(`/c/${cid}/banks`, error.message);
+  revalidatePath(`/c/${cid}`, 'layout');
+  back(`/c/${cid}/banks?ok=1`);
 }
 
 export type JLine = { account_id: string; debit: number; credit: number; project_id?: string; contact_id?: string; memo?: string };
@@ -119,4 +153,110 @@ export async function deleteJournal(cid: string, id: string) {
   if (error) back(`/c/${cid}/journals`, error.message);
   revalidatePath(`/c/${cid}`, 'layout');
   back(`/c/${cid}/journals`);
+}
+
+// ---------- documents ----------
+
+export type DocLineIn = { description: string; account_id: string; cost_code_id: string; qty: number; rate: number; vat_rate: number };
+export type DocIn = {
+  id?: string; kind: string; contact_id: string; project_id: string; doc_date: string; due_date: string; reference: string; notes: string;
+  ret_pct: number; paid_from: string; applies_to: string; cum_to_date: string; lines: DocLineIn[];
+};
+
+export async function saveDoc(cid: string, doc: DocIn, then: 'view' | 'post' = 'view'): Promise<{ error?: string; id?: string }> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc('save_doc', { p_company: cid, p_doc: doc });
+  if (error) return { error: error.message };
+  const id = data as string;
+  if (then === 'post') {
+    const r = await sb.rpc('post_doc', { p_doc: id });
+    if (r.error) { revalidatePath(`/c/${cid}`, 'layout'); return { id, error: r.error.message }; }
+  }
+  revalidatePath(`/c/${cid}`, 'layout');
+  return { id };
+}
+
+async function docAction(cid: string, kind: string, id: string, fn: 'post_doc' | 'unpost_doc' | 'submit_doc' | 'delete_doc') {
+  if (!okId(id)) back(`/c/${cid}/docs/${kind}`);
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc(fn, { p_doc: id });
+  revalidatePath(`/c/${cid}`, 'layout');
+  if (fn === 'delete_doc' && !error) back(`/c/${cid}/docs/${kind}`);
+  back(`/c/${cid}/docs/${kind}/${id}`, error?.message);
+}
+export async function postDoc(cid: string, kind: string, id: string) { await docAction(cid, kind, id, 'post_doc'); }
+export async function unpostDoc(cid: string, kind: string, id: string) { await docAction(cid, kind, id, 'unpost_doc'); }
+export async function submitDoc(cid: string, kind: string, id: string) { await docAction(cid, kind, id, 'submit_doc'); }
+export async function deleteDoc(cid: string, kind: string, id: string) { await docAction(cid, kind, id, 'delete_doc'); }
+
+// ---------- receipts and payments ----------
+
+export type PaymentIn = {
+  kind: string; purpose: string; contact_id: string; bank_account_id: string; project_id: string; pay_date: string; amount: number;
+  method: string; cheque_no: string; cheque_date: string; reference: string; memo: string; allocations: { doc_id: string; amount: number }[];
+};
+
+export async function savePayment(cid: string, p: PaymentIn): Promise<{ error?: string; id?: string }> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc('save_payment', { p_company: cid, p });
+  if (error) return { error: error.message };
+  revalidatePath(`/c/${cid}`, 'layout');
+  return { id: data as string };
+}
+
+export async function deletePayment(cid: string, kind: string, id: string) {
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc('delete_payment', { p_id: id });
+  revalidatePath(`/c/${cid}`, 'layout');
+  back(`/c/${cid}/payments/${kind}`, error?.message);
+}
+
+// ---------- settings and people ----------
+
+export async function saveCompany(cid: string, f: FormData) {
+  const sb = await supabaseServer();
+  const { error } = await sb.from('companies').update({
+    name: str(f, 'name'),
+    name_ar: str(f, 'name_ar') || null,
+    trn: str(f, 'trn') || null,
+    address: str(f, 'address') || null,
+    address_ar: str(f, 'address_ar') || null,
+    phone: str(f, 'phone') || null,
+    email: str(f, 'email') || null,
+    vat_rate: num(f, 'vat_rate'),
+    approval_limit: num(f, 'approval_limit'),
+    lock_date: str(f, 'lock_date') || null,
+    bank_details: str(f, 'bank_details') || null,
+    invoice_terms: str(f, 'invoice_terms') || null,
+  }).eq('id', cid);
+  revalidatePath(`/c/${cid}`, 'layout');
+  back(`/c/${cid}/settings${error ? '' : '?ok=1'}`, error?.message);
+}
+
+export async function invite(cid: string, f: FormData) {
+  const sb = await supabaseServer();
+  const { error } = await sb.from('invitations').insert({ company_id: cid, email: str(f, 'email').toLowerCase(), role: str(f, 'role') });
+  revalidatePath(`/c/${cid}/settings`);
+  back(`/c/${cid}/settings${error ? '' : '?ok=2'}`, error?.message);
+}
+
+export async function cancelInvite(cid: string, id: string) {
+  const sb = await supabaseServer();
+  const { error } = await sb.from('invitations').delete().eq('id', id).eq('company_id', cid);
+  revalidatePath(`/c/${cid}/settings`);
+  back(`/c/${cid}/settings`, error?.message);
+}
+
+export async function setRole(cid: string, uid: string, f: FormData) {
+  const sb = await supabaseServer();
+  const { error } = await sb.from('company_members').update({ role: str(f, 'role') }).eq('company_id', cid).eq('user_id', uid);
+  revalidatePath(`/c/${cid}`, 'layout');
+  back(`/c/${cid}/settings`, error?.message);
+}
+
+export async function removeMember(cid: string, uid: string) {
+  const sb = await supabaseServer();
+  const { error } = await sb.from('company_members').delete().eq('company_id', cid).eq('user_id', uid);
+  revalidatePath(`/c/${cid}/settings`);
+  back(`/c/${cid}/settings`, error?.message);
 }

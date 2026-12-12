@@ -9,7 +9,6 @@ create table auth.users(id uuid primary key, email text, raw_user_meta_data json
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true),'')::uuid $$;
 create role anon; create role authenticated;
 grant usage on schema public to authenticated, anon; grant usage on schema auth to authenticated;
-alter default privileges in schema public grant all on tables to authenticated;
 alter default privileges in schema public grant execute on functions to authenticated;
 `);
 for (const f of fs.readdirSync(new URL('./migrations', import.meta.url).pathname).sort()) await db.exec(fs.readFileSync(new URL('./migrations/'+f, import.meta.url).pathname,'utf8'));
@@ -45,3 +44,43 @@ console.log('viewer B sees A TB rows:', (await as(B,()=>q(`select count(*) n fro
 await expectErr('viewer posts', ()=>as(B,()=>q(`select post_journal($1,'2026-08-01','x',$2::jsonb)`,[cA, JSON.stringify([{account_id:bankAcc,debit:10},{account_id:cap,credit:10}])])));
 await expectErr('remove last owner', ()=>as(A,()=>q(`delete from company_members where company_id=$1 and user_id=$2`,[cA,A])));
 console.log('next numbers', await as(A,()=>q(`select next_number($1,'IPC') a, next_number($1,'IPC') b`,[cA])));
+
+// ---- 0004 / 0005: invitations, documents, payments ----
+await db.exec(`update auth.users set email='b@x.ae' where id='${B}'; insert into auth.users(id,email) values ('33333333-3333-3333-3333-333333333333','c@x.ae');`);
+const C3='33333333-3333-3333-3333-333333333333';
+await as(A,()=>q(`update companies set lock_date=null where id=$1`,[cA]));
+await as(A,()=>q(`insert into invitations(company_id,email,role) values ($1,'c@x.ae','engineer')`,[cA]));
+await expectErr('B (viewer) invites', ()=>as(B,()=>q(`insert into invitations(company_id,email,role) values ($1,'z@x.ae','owner')`,[cA])));
+console.log('C accepts:', (await as(C3,()=>q(`select accept_invitations() n`)))[0].n, 'people:', (await as(A,()=>q(`select email, role from company_people($1)`,[cA]))).map(r=>r.email+':'+r.role).join(', '));
+const cust = (await as(A,()=>q(`insert into contacts(company_id,kind,name) values ($1,'customer','Emaar') returning id`,[cA])))[0].id;
+const sub = (await as(A,()=>q(`insert into contacts(company_id,kind,vendor_type,name) values ($1,'vendor','subcontractor','Steel Sub') returning id`,[cA])))[0].id;
+const prj = (await as(A,()=>q(`insert into projects(company_id,code,name,client_id,contract_value) values ($1,'P1','Villa',$2,1000000) returning id`,[cA,cust])))[0].id;
+const rev = await acc(cA,'revenue'), advc = await acc(cA,'adv_client'), csub = await acc(cA,'cost_sub');
+const ipc = (await as(A,()=>q(`select save_doc($1,$2::jsonb) id`,[cA, JSON.stringify({kind:'ipc',contact_id:cust,project_id:prj,doc_date:'2026-09-30',ret_pct:10,cum_to_date:200000,lines:[{description:'Work this period',account_id:rev,qty:1,rate:200000,vat_rate:5},{description:'Advance recovery',account_id:advc,qty:1,rate:-20000,vat_rate:5}]})])))[0].id;
+console.log('IPC', (await as(A,()=>q(`select number, ipc_no, subtotal, vat, total, retention, net from docs where id=$1`,[ipc])))[0]);
+await as(A,()=>q(`select post_doc($1)`,[ipc]));
+console.log('IPC journal', await as(A,()=>q(`select a.code, l.debit, l.credit from journal_lines l join accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_id=$1 order by a.code`,[ipc])));
+const bankId = bank;
+await expectErr('over-allocate', ()=>as(A,()=>q(`select save_payment($1,$2::jsonb)`,[cA, JSON.stringify({kind:'receipt',contact_id:cust,bank_account_id:bankId,pay_date:'2026-10-05',amount:300000,allocations:[{doc_id:ipc,amount:300000}]})])));
+const rv = (await as(A,()=>q(`select save_payment($1,$2::jsonb) id`,[cA, JSON.stringify({kind:'receipt',contact_id:cust,bank_account_id:bankId,pay_date:'2026-10-05',amount:100000,allocations:[{doc_id:ipc,amount:100000}]})])))[0].id;
+console.log('due after receipt', (await as(A,()=>q(`select number, due from doc_list where id=$1`,[ipc])))[0]);
+await expectErr('unpost with receipt', ()=>as(A,()=>q(`select unpost_doc($1)`,[ipc])));
+await expectErr('delete doc journal by hand', async()=>{ const j=(await as(A,()=>q(`select id from journal_entries where source_id=$1`,[ipc])))[0].id; await as(A,()=>q(`select delete_journal($1)`,[j])); });
+// engineer C drafts a subcontractor IPC, cannot post it; owner posts
+const sc = (await as(C3,()=>q(`select save_doc($1,$2::jsonb) id`,[cA, JSON.stringify({kind:'sc_ipc',contact_id:sub,project_id:prj,doc_date:'2026-09-30',ret_pct:10,lines:[{account_id:csub,qty:1,rate:50000,vat_rate:5}]})])))[0].id;
+await expectErr('engineer posts', ()=>as(C3,()=>q(`select post_doc($1)`,[sc])));
+await expectErr('engineer writes invoice', ()=>as(C3,()=>q(`select save_doc($1,$2::jsonb)`,[cA, JSON.stringify({kind:'invoice',contact_id:cust,doc_date:'2026-09-30',lines:[{account_id:rev,qty:1,rate:5,vat_rate:5}]})])));
+await as(C3,()=>q(`select submit_doc($1)`,[sc]));
+await as(A,()=>q(`select post_doc($1)`,[sc]));
+await expectErr('direct insert doc', ()=>as(A,()=>q(`insert into docs(company_id,kind,number,doc_date) values ($1,'bill','X','2026-01-01')`,[cA])));
+await expectErr('B sees nothing of A docs', async()=>{ const r=await as(B,()=>q(`select count(*) n from docs where company_id=$1`,[cA])); if(r[0].n>0) throw new Error('viewer sees '+r[0].n+' (ok: member)'); });
+// petty cash + expense + transfer
+const petty = (await as(A,()=>q(`select create_cash_account($1,'Site petty cash','petty',null,null,'Ali') id`,[cA])))[0].id;
+await as(A,()=>q(`select post_transfer($1,'2026-10-01',$2,$3,5000,'Top-up')`,[cA,bankId,petty]));
+const site = await acc(cA,'cost_site');
+const ex = (await as(A,()=>q(`select save_doc($1,$2::jsonb) id`,[cA, JSON.stringify({kind:'expense',paid_from:petty,project_id:prj,doc_date:'2026-10-02',lines:[{description:'Water',account_id:site,qty:10,rate:21,vat_rate:5}]})])))[0].id;
+await as(A,()=>q(`select post_doc($1)`,[ex]));
+const tb = await as(A,()=>q(`select code,debit,credit from trial_balance($1,'2026-12-31')`,[cA]));
+const D = tb.reduce((s,r)=>s+Number(r.debit),0), Cc = tb.reduce((s,r)=>s+Number(r.credit),0);
+console.log('TB balanced:', D.toFixed(2), Cc.toFixed(2), tb.map(r=>r.code+'='+(Number(r.debit)-Number(r.credit))).join(' '));
+console.log('balances P&L', (await as(A,()=>q(`select code, period_debit, period_credit, closing from account_balances($1,'2026-01-01','2026-12-31') where type in ('income','expense')`,[cA]))));
