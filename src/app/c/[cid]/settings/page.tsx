@@ -1,5 +1,7 @@
 import { ctx } from '@/lib/company';
-import { cancelInvite, invite, removeMember, saveCompany, setRole } from '@/app/actions';
+import Link from 'next/link';
+import { cancelInvite, invite, removeMember, saveCompany, saveTemplate, setRole } from '@/app/actions';
+import LogoInput from './LogoInput';
 
 const ROLES = ['owner', 'accountant', 'engineer', 'viewer'] as const;
 
@@ -45,6 +47,35 @@ export default async function Settings({ params, searchParams }: { params: Promi
             <div className="fld"><label htmlFor="bank_details">{T('bankDetails')}</label><textarea id="bank_details" name="bank_details" rows={3} defaultValue={c.bank_details ?? ''} style={{ minHeight: 70, padding: 10 }} /></div>
             <div className="fld"><label htmlFor="invoice_terms">{T('invoiceTerms')}</label><textarea id="invoice_terms" name="invoice_terms" rows={2} defaultValue={c.invoice_terms ?? ''} style={{ minHeight: 60, padding: 10 }} /></div>
           </fieldset>
+          {!ro && <div className="tools"><button className="btn y" type="submit">{T('save')}</button></div>}
+        </form>
+      </section>
+
+      <section className="card" id="template">
+        <div className="head"><h2>{T('invoiceTemplate')}</h2>
+          <div className="tools"><Link className="btn" href={`/print/${cid}/sample`} target="_blank">{T('previewTemplate')}</Link></div></div>
+        <form className="form" action={saveTemplate.bind(null, cid)}>
+          <LogoInput initial={c.logo_data} disabled={ro} L={{ logo: T('logo'), remove: T('remove'), tooBig: T('logoTooBig') }} />
+          <fieldset disabled={ro} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
+            <div className="fld"><span className="lbl">{T('tplStyle')}</span>
+              <div className="styles">
+                {(['classic', 'modern', 'minimal'] as const).map((st) => (
+                  <label key={st} className={`sty ${st}`}>
+                    <input type="radio" name="tpl_style" value={st} defaultChecked={c.tpl_style === st} />
+                    <span className="mini" style={{ ['--c' as string]: c.tpl_color }}><i /><i /><i /><i /></span>
+                    <b>{T(`tpl_${st}`)}</b>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="cols">
+              <div className="fld"><label htmlFor="tpl_color">{T('tplColor')}</label><input id="tpl_color" name="tpl_color" type="color" defaultValue={c.tpl_color} style={{ padding: 4, height: 46 }} /></div>
+              <div className="fld"><label htmlFor="tpl_lang">{T('tplLang')}</label><select id="tpl_lang" name="tpl_lang" defaultValue={c.tpl_lang}><option value="both">{T('langBoth')}</option><option value="ar">العربية</option><option value="en">English</option></select></div>
+              <label className="chk"><input type="checkbox" name="tpl_show_sign" defaultChecked={c.tpl_show_sign} /> {T('tplSign')}</label>
+            </div>
+            <div className="fld"><label htmlFor="tpl_footer">{T('tplFooter')}</label><textarea id="tpl_footer" name="tpl_footer" rows={2} defaultValue={c.tpl_footer ?? ''} style={{ minHeight: 56, padding: 10 }} /></div>
+          </fieldset>
+          <p className="note">{T('tplHint')}</p>
           {!ro && <div className="tools"><button className="btn y" type="submit">{T('save')}</button></div>}
         </form>
       </section>

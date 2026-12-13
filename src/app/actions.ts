@@ -94,6 +94,8 @@ export async function addContact(cid: string, f: FormData) {
     trn: str(f, 'trn') || null,
     phone: str(f, 'phone') || null,
     email: str(f, 'email') || null,
+    name_ar: str(f, 'name_ar') || null,
+    address: str(f, 'address') || null,
     payment_terms: num(f, 'terms') || 30,
   });
   if (error) back(`/c/${cid}/contacts`, error.message);
@@ -250,6 +252,21 @@ export async function saveCompany(cid: string, f: FormData) {
   }).eq('id', cid);
   revalidatePath(`/c/${cid}`, 'layout');
   back(`/c/${cid}/settings${error ? '' : '?ok=1'}`, error?.message);
+}
+
+export async function saveTemplate(cid: string, f: FormData) {
+  const sb = await supabaseServer();
+  const color = str(f, 'tpl_color');
+  const { error } = await sb.from('companies').update({
+    logo_data: str(f, 'logo_data') || null,
+    tpl_style: str(f, 'tpl_style') || 'classic',
+    tpl_color: /^#[0-9a-f]{6}$/i.test(color) ? color : '#f5c400',
+    tpl_lang: str(f, 'tpl_lang') || 'both',
+    tpl_show_sign: f.get('tpl_show_sign') === 'on',
+    tpl_footer: str(f, 'tpl_footer') || null,
+  }).eq('id', cid);
+  revalidatePath(`/c/${cid}`, 'layout');
+  back(`/c/${cid}/settings${error ? '' : '?ok=1'}#template`, error?.message);
 }
 
 export async function invite(cid: string, f: FormData) {

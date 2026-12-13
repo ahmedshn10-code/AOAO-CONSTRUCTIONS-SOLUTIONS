@@ -4,7 +4,6 @@ import { ctx } from '@/lib/company';
 import { money } from '@/lib/i18n';
 import { KIND_LABEL, hasRetention, isIpc, isKind, kindLabel, payable, sideOf } from '@/lib/docs';
 import { deleteDoc, postDoc, submitDoc, unpostDoc } from '@/app/actions';
-import PrintButton from '@/app/PrintButton';
 
 type DLine = { sort: number; description: string | null; qty: number; rate: number; vat_rate: number; amount: number; vat: number; accounts: { code: string; name: string; name_ar: string | null } | null; cost_codes: { code: string } | null };
 
@@ -42,7 +41,7 @@ export default async function ViewDoc({ params, searchParams }: { params: Promis
           {d.status !== 'posted' && canPost && <form action={postDoc.bind(null, cid, kind, id)}><button className="btn y" type="submit">{T('post')}</button></form>}
           {d.status === 'posted' && canPost && <form action={unpostDoc.bind(null, cid, kind, id)}><button className="btn" type="submit">{T('unpost')}</button></form>}
           {d.status === 'posted' && payable(kind) && canPost && Number(due ?? 0) > 0 && <Link className="btn y" href={`/c/${cid}/payments/${sideOf(kind) === 'sales' ? 'receipt' : 'payment'}/new?contact=${d.contact_id}&doc=${id}`}>{sideOf(kind) === 'sales' ? T('recordReceipt') : T('recordPayment')}</Link>}
-          <PrintButton label={T('print')} />
+          <Link className="btn" href={`/print/${cid}/${id}`} target="_blank">{T('print')}</Link>
           {d.status !== 'posted' && (canPost || mine) && <form action={deleteDoc.bind(null, cid, kind, id)}><button className="btn del" type="submit">{T('del')}</button></form>}
         </div>
       </div>
