@@ -8,7 +8,7 @@ export default async function NewJournal({ params, searchParams }: { params: Pro
   const { sb, T, lang, canPost } = await ctx(cid);
   if (!canPost) redirect(`/c/${cid}/journals?e=${encodeURIComponent(T('readOnly'))}`);
   const [{ data: accs }, { data: projects }, { data: contacts }] = await Promise.all([
-    sb.from('accounts').select('id, code, name, name_ar').eq('company_id', cid).eq('is_active', true).order('code'),
+    sb.from('accounts').select('id, code, name, name_ar').eq('company_id', cid).eq('is_active', true).eq('is_group', false).order('code'),
     sb.from('projects').select('id, code, name').eq('company_id', cid).order('code'),
     sb.from('contacts').select('id, name').eq('company_id', cid).order('name'),
   ]);

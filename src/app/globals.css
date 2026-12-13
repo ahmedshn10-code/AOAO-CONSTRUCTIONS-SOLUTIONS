@@ -163,3 +163,9 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{opac
 .minimal .mini i:first-child{background:none;border-bottom:1px solid #111}
 .minimal .mini i:nth-child(2){background:none;border-bottom:2px solid #111}
 .chk{display:flex;gap:8px;align-items:center;font-size:15px;align-self:end;min-height:46px}
+
+/* chart of accounts */
+table.coa tr.grp td{background:var(--pan)}
+table.coa tr.off td{opacity:.55}
+table.coa td.acts{white-space:nowrap;display:flex;gap:6px;justify-content:flex-end}
+table.xm{font-size:13px}table.xm td,table.xm th{padding:6px 8px}

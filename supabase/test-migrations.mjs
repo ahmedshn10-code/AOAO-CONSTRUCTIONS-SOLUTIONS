@@ -84,3 +84,14 @@ const tb = await as(A,()=>q(`select code,debit,credit from trial_balance($1,'202
 const D = tb.reduce((s,r)=>s+Number(r.debit),0), Cc = tb.reduce((s,r)=>s+Number(r.credit),0);
 console.log('TB balanced:', D.toFixed(2), Cc.toFixed(2), tb.map(r=>r.code+'='+(Number(r.debit)-Number(r.credit))).join(' '));
 console.log('balances P&L', (await as(A,()=>q(`select code, period_debit, period_credit, closing from account_balances($1,'2026-01-01','2026-12-31') where type in ('income','expense')`,[cA]))));
+
+// ---- 0007: chart tree ----
+const n7 = (await as(A,()=>q(`select count(*) n, count(*) filter (where is_group) g, count(*) filter (where parent_id is null) roots from accounts where company_id=$1`,[cA])))[0];
+console.log('chart after 0007:', n7);
+const g6 = (await as(A,()=>q(`select id from accounts where company_id=$1 and code='61'`,[cA])))[0].id;
+await expectErr('post to group', ()=>as(A,()=>q(`select post_journal($1,'2026-11-01','x',$2::jsonb)`,[cA, JSON.stringify([{account_id:g6,debit:5},{account_id:bankAcc,credit:5}])])));
+const na = (await as(A,()=>q(`select save_account($1,$2::jsonb) id`,[cA, JSON.stringify({parent_id:g6, code:'6080', name:'Staff training', name_ar:'تدريب'})])))[0].id;
+console.log('new account', (await as(A,()=>q(`select code,type,parent_id is not null p from accounts where id=$1`,[na])))[0]);
+await expectErr('viewer adds account', ()=>as(B,()=>q(`select save_account($1,$2::jsonb)`,[cA, JSON.stringify({parent_id:g6, code:'6081', name:'x'})])));
+const newCo = (await as(B,()=>q(`select create_company('New Co',null,null) id`)))[0].id;
+console.log('new company accounts:', (await as(B,()=>q(`select count(*) n from accounts where company_id=$1`,[newCo])))[0].n);

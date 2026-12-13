@@ -9,7 +9,7 @@ export default async function Ledger({ params, searchParams }: { params: Promise
   const from = isDate(sp.from) ? sp.from! : yearStart();
   const to = isDate(sp.to) ? sp.to! : today();
   const { sb, T, lang } = await ctx(cid);
-  const { data: accs } = await sb.from('accounts').select('id, code, name, name_ar, type').eq('company_id', cid).order('code');
+  const { data: accs } = await sb.from('accounts').select('id, code, name, name_ar, type').eq('company_id', cid).eq('is_group', false).order('code');
   const acc = (accs ?? []).find((a) => a.id === sp.account);
   const nm = (a: { name: string; name_ar: string | null }) => (lang === 'ar' ? a.name_ar || a.name : a.name);
   let opening = 0; let lines: L[] = [];

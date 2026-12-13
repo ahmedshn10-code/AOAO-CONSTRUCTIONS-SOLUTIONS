@@ -18,7 +18,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
         <Nav cid={cid} groups={[
           { items: [['', T('dashboard')]] },
           { title: T('gSales'), items: [['docs/ipc', k('ipc')], ['docs/invoice', k('invoice')], ['docs/credit_note', k('credit_note')], ['payments/receipt', T('receipts')]] },
-          { title: T('gPurchases'), items: [['docs/sc_ipc', k('sc_ipc')], ['docs/bill', k('bill')], ['docs/debit_note', k('debit_note')], ['docs/expense', k('expense')], ['payments/payment', T('payments')]] },
+          { title: T('gPurchases'), items: [['docs/sc_ipc', k('sc_ipc')], ['docs/bill', k('bill')], ['docs/debit_note', k('debit_note')], ['docs/expense', k('expense')], ['expenses', T('companyExpenses')], ['payments/payment', T('payments')]] },
           { title: T('gBooks'), items: [['banks', T('banks')], ['journals', T('journals')]] },
           { title: T('gReports'), items: [['reports/pl', T('pl')], ['reports/bs', T('bs')], ['reports/projects', T('projectReport')], ['reports/aging', T('aging')], ['reports/statement', T('statement')], ['reports/ledger', T('ledger')], ['reports/vat', T('vatReturn')], ['reports/trial-balance', T('trialBalance')]] },
           { title: T('gSetup'), items: [['projects', T('projects')], ['contacts', T('contacts')], ['accounts', T('accounts')], ['settings', T('settings')]] },

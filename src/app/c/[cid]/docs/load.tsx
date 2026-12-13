@@ -9,14 +9,14 @@ const LABELS = ['customer', 'vendor', 'project', 'date', 'dueDate', 'paidFrom', 
   'advanceRecovery', 'workThisPeriod', 'subtotal', 'vat', 'total', 'retention', 'netDue', 'paid', 'notes', 'saveDraft', 'saveAndPost'] as const;
 
 /** Server part of the new and edit pages: loads every list the form needs. */
-export default async function DocFormPage({ cid, kind, initial }: { cid: string; kind: Kind; initial?: DocIn & { number?: string; status?: string } }) {
+export default async function DocFormPage({ cid, kind, initial, accCode }: { cid: string; kind: Kind; initial?: DocIn & { number?: string; status?: string }; accCode?: string }) {
   const { sb, T, lang, canPost, canDraft, company } = await ctx(cid);
   const side = sideOf(kind);
   if (!(side === 'sales' ? canPost : canDraft)) redirect(`/c/${cid}/docs/${kind}?e=${encodeURIComponent(T('readOnly'))}`);
   const [{ data: contacts }, { data: projects }, { data: accs }, { data: ccs }, { data: cash }, { data: hist }, { data: targets }] = await Promise.all([
     sb.from('contacts').select('id, name, payment_terms').eq('company_id', cid).eq('kind', side === 'sales' ? 'customer' : 'vendor').order('name'),
     sb.from('projects').select('id, code, name, contract_value, client_id').eq('company_id', cid).neq('status', 'done').order('code'),
-    sb.from('accounts').select('id, code, name, name_ar, system_key, type').eq('company_id', cid).eq('is_active', true).order('code'),
+    sb.from('accounts').select('id, code, name, name_ar, system_key, type').eq('company_id', cid).eq('is_active', true).eq('is_group', false).order('code'),
     sb.from('cost_codes').select('id, code, name, name_ar').eq('company_id', cid).order('code'),
     sb.from('bank_accounts').select('id, name, kind').eq('company_id', cid).order('kind').order('name'),
     isIpc(kind) ? sb.from('docs').select('id, project_id, contact_id, subtotal').eq('company_id', cid).eq('kind', kind).eq('status', 'posted') : Promise.resolve({ data: [] }),
@@ -24,7 +24,7 @@ export default async function DocFormPage({ cid, kind, initial }: { cid: string;
   ]);
   const nm = (x: { name: string; name_ar?: string | null }) => (lang === 'ar' ? x.name_ar || x.name : x.name);
   const all = accs ?? [];
-  const def = all.find((a) => a.system_key === DEFAULT_ACCOUNT[kind])?.id ?? '';
+  const def = (accCode && all.find((a) => a.code === accCode)?.id) || (all.find((a) => a.system_key === DEFAULT_ACCOUNT[kind])?.id ?? '');
   const adv = all.find((a) => a.system_key === (side === 'sales' ? 'adv_client' : 'adv_vendor'))?.id ?? '';
   // sales lines usually hit income; purchase lines hit expenses or assets. Control accounts stay out except advances.
   const control = new Set(['ar', 'ap', 'vat_in', 'vat_out', 'ret_recv', 'ret_pay', 'bank', 'petty', 'opening']);

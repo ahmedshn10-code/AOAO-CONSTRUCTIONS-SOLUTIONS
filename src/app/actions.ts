@@ -75,6 +75,17 @@ export async function addAccount(cid: string, f: FormData) {
   back(`/c/${cid}/accounts`);
 }
 
+export async function saveAccount(cid: string, f: FormData) {
+  const sb = await supabaseServer();
+  const id = str(f, 'id');
+  const { error } = await sb.rpc('save_account', { p_company: cid, p: {
+    id: id || null, parent_id: str(f, 'parent_id') || null, code: str(f, 'code'), name: str(f, 'name'), name_ar: str(f, 'name_ar'),
+    is_group: f.get('is_group') === 'on', is_active: id ? f.get('is_active') === 'on' : true,
+  } });
+  revalidatePath(`/c/${cid}`, 'layout');
+  back(`/c/${cid}/accounts`, error?.message);
+}
+
 export async function toggleAccount(cid: string, id: string, active: boolean) {
   const sb = await supabaseServer();
   const { error } = await sb.from('accounts').update({ is_active: active }).eq('id', id).eq('company_id', cid);
