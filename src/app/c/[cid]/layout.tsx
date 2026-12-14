@@ -28,6 +28,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
       </nav>
       <div className="main">
         <header className="top">
+          {company.logo_data && <img className="colog" src={company.logo_data} alt="" />}
           <div className="co">{nm(company)}<small>{company.trn ? `TRN ${company.trn}` : company.base_currency} · {T(role)}</small></div>
           <div className="grow" />
           {mine && mine.length > 1 && (

@@ -169,3 +169,4 @@ table.coa tr.grp td{background:var(--pan)}
 table.coa tr.off td{opacity:.55}
 table.coa td.acts{white-space:nowrap;display:flex;gap:6px;justify-content:flex-end}
 table.xm{font-size:13px}table.xm td,table.xm th{padding:6px 8px}
+.colog{height:38px;max-width:110px;object-fit:contain;border-radius:6px;background:#fff;padding:2px}
