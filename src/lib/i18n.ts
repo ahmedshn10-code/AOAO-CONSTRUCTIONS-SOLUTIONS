@@ -156,6 +156,7 @@ const D = {
   subtotal: ['Subtotal', 'الإجمالي قبل الضريبة'],
   vat: ['VAT', 'الضريبة'],
   retention: ['Retention', 'المحتجز'],
+  taxable: ['Taxable amount (after retention)', 'المبلغ الخاضع للضريبة (بعد المحتجز)'],
   retentionPct: ['Retention %', 'نسبة المحتجز %'],
   netDue: ['Net amount', 'الصافي المستحق'],
   notes: ['Notes', 'ملاحظات'],

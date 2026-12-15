@@ -11,7 +11,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
   const { T, company } = await ctx(cid);
   const ipc = sp.kind !== 'invoice';
   const lines = ipc
-    ? [{ description: 'Work done this period · أعمال الفترة', qty: 1, rate: 250000, vat_rate: 5, amount: 250000, vat: 12500 },
+    ? [{ description: 'Work done this period · أعمال الفترة', qty: 1, rate: 250000, vat_rate: 5, amount: 250000, vat: 11250 },
        { description: 'Advance recovery 10% · استرداد الدفعة المقدمة', qty: 1, rate: -25000, vat_rate: 5, amount: -25000, vat: -1250 }]
     : [{ description: 'Supply and install aluminium windows · توريد وتركيب شبابيك ألومنيوم', qty: 24, rate: 1850, vat_rate: 5, amount: 44400, vat: 2220 },
        { description: 'Glass partition, ground floor · قواطع زجاج الدور الأرضي', qty: 1, rate: 12600, vat_rate: 5, amount: 12600, vat: 630 }];

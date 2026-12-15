@@ -92,9 +92,10 @@ export default async function ViewDoc({ params, searchParams }: { params: Promis
 
         <div className="tot">
           <div><span>{T('subtotal')}</span><b className="n">{money(d.subtotal)}</b></div>
-          <div><span>{T('vat')}</span><b className="n">{money(d.vat)}</b></div>
-          <div><span>{T('total')}</span><b className="n">{money(d.total)}</b></div>
           {hasRetention(kind) && Number(d.retention) > 0 && <div><span>{T('retention')} ({Number(d.ret_pct)}%)</span><b className="n">−{money(d.retention)}</b></div>}
+          {hasRetention(kind) && Number(d.retention) > 0 && <div><span>{T('taxable')}</span><b className="n">{money(Number(d.subtotal) - Number(d.retention))}</b></div>}
+          <div><span>{T('vat')}</span><b className="n">{money(d.vat)}</b></div>
+          {!(hasRetention(kind) && Number(d.retention) > 0) && <div><span>{T('total')}</span><b className="n">{money(d.total)}</b></div>}
           <div className="big"><span>{kind === 'expense' ? T('paid') : T('netDue')}</span><b className="n">AED {money(d.net)}</b></div>
           {due != null && <div><span>{T('due')}</span><b className={`n${Number(due) > 0 ? ' neg' : ' pos'}`}>{money(due)}</b></div>}
         </div>

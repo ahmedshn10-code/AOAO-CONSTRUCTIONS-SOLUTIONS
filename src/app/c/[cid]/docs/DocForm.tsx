@@ -52,11 +52,13 @@ export default function DocForm(p: DocFormProps) {
     setLines((ls) => ls.map((l, j) => (j === 0 ? { ...l, qty: '1', rate: String(period) } : l)));
   };
 
-  const calc = lines.map((l) => { const a = r2((Number(l.qty) || 0) * (Number(l.rate) || 0)); return { a, v: r2(a * (Number(l.vat_rate) || 0) / 100) }; });
+  // Retention comes off first; VAT is worked out on what is left (same rule as save_doc in the database)
+  const rp = p.retention ? Number(h.ret_pct) || 0 : 0;
+  const calc = lines.map((l) => { const a = r2((Number(l.qty) || 0) * (Number(l.rate) || 0)); const taxable = a - (a > 0 ? r2(a * rp / 100) : 0); return { a, v: r2(taxable * (Number(l.vat_rate) || 0) / 100) }; });
   const sub = r2(calc.reduce((s, c) => s + c.a, 0));
   const vat = r2(calc.reduce((s, c) => s + c.v, 0));
   const gross = calc.reduce((s, c) => s + (c.a > 0 ? c.a : 0), 0);
-  const ret = p.retention ? r2(gross * (Number(h.ret_pct) || 0) / 100) : 0;
+  const ret = r2(gross * rp / 100);
   const total = r2(sub + vat);
   const net = r2(total - ret);
   const targets = p.noteTargets.filter((x) => x.contact_id === h.contact_id);
@@ -126,9 +128,10 @@ export default function DocForm(p: DocFormProps) {
 
       <div className="tot">
         <div><span>{L.subtotal}</span><b className="n">{fmt(sub)}</b></div>
+        {ret > 0 && <div><span>{L.retention} ({h.ret_pct}%)</span><b className="n">−{fmt(ret)}</b></div>}
+        {ret > 0 && <div><span>{L.taxable}</span><b className="n">{fmt(r2(sub - ret))}</b></div>}
         <div><span>{L.vat}</span><b className="n">{fmt(vat)}</b></div>
-        <div><span>{L.total}</span><b className="n">{fmt(total)}</b></div>
-        {p.retention && ret > 0 && <div><span>{L.retention} ({h.ret_pct}%)</span><b className="n">−{fmt(ret)}</b></div>}
+        {ret === 0 && <div><span>{L.total}</span><b className="n">{fmt(total)}</b></div>}
         <div className="big"><span>{p.expense ? L.paid : L.netDue}</span><b className="n">AED {fmt(net)}</b></div>
       </div>
 
