@@ -221,6 +221,24 @@ export async function unpostDoc(cid: string, kind: string, id: string) { await d
 export async function submitDoc(cid: string, kind: string, id: string) { await docAction(cid, kind, id, 'submit_doc'); }
 export async function deleteDoc(cid: string, kind: string, id: string) { await docAction(cid, kind, id, 'delete_doc'); }
 
+/** Make a new draft from a certified IPC or an issued quotation, then open it for editing. */
+export async function convertDoc(cid: string, kind: string, id: string, to: 'invoice' | 'proforma') {
+  if (!okId(id)) back(`/c/${cid}/docs/${kind}`);
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc('convert_doc', { p_doc: id, p_to: to });
+  revalidatePath(`/c/${cid}`, 'layout');
+  if (error) back(`/c/${cid}/docs/${kind}/${id}`, error.message);
+  redirect(`/c/${cid}/docs/${to}/${data as string}/edit`);
+}
+
+export async function setDocStage(cid: string, id: string, stage: 'sent' | 'accepted' | 'rejected') {
+  if (!okId(id)) back(`/c/${cid}/docs/quotation`);
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc('set_doc_stage', { p_doc: id, p_stage: stage });
+  revalidatePath(`/c/${cid}`, 'layout');
+  back(`/c/${cid}/docs/quotation/${id}`, error?.message);
+}
+
 // ---------- receipts and payments ----------
 
 export type PaymentIn = {

@@ -12,7 +12,7 @@ export default async function Aging({ params, searchParams }: { params: Promise<
   const asOf = isDate(sp.to) ? sp.to! : today();
   const { sb, T } = await ctx(cid);
   const { data } = await sb.from('doc_list').select('id, kind, number, contact_id, contact_name, doc_date, due_date, due')
-    .eq('company_id', cid).eq('status', 'posted').in('kind', side === 'receivable' ? ['invoice', 'ipc'] : ['bill', 'sc_ipc']).gt('due', 0).lte('doc_date', asOf);
+    .eq('company_id', cid).eq('status', 'posted').in('kind', side === 'receivable' ? ['invoice'] : ['bill', 'sc_ipc']).gt('due', 0).lte('doc_date', asOf);
   const docs = (data ?? []) as D[];
   const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86400000;
   const bucket = (d: D) => { const late = day(asOf) - day(d.due_date ?? d.doc_date); return late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : late <= 90 ? 3 : 4; };

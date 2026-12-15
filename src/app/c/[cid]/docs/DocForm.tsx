@@ -88,7 +88,7 @@ export default function DocForm(p: DocFormProps) {
         <div className="fld"><label htmlFor="project">{L.project}{p.ipc ? ' *' : ''}</label>
           <select id="project" value={h.project_id} onChange={(e) => setHead('project_id', e.target.value)} required={p.ipc}><option value="">—</option>{p.projects.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
         <div className="fld"><label htmlFor="date">{L.date} *</label><input id="date" type="date" required value={h.doc_date} onChange={(e) => setHead('doc_date', e.target.value)} /></div>
-        {!p.expense && !p.note && <div className="fld"><label htmlFor="due">{L.dueDate}</label><input id="due" type="date" value={h.due_date} onChange={(e) => setHead('due_date', e.target.value)} /></div>}
+        {!p.expense && !p.note && <div className="fld"><label htmlFor="due">{p.kind === 'quotation' ? L.validUntil : L.dueDate}</label><input id="due" type="date" value={h.due_date} onChange={(e) => setHead('due_date', e.target.value)} /></div>}
         {p.expense && <div className="fld"><label htmlFor="paid">{L.paidFrom} *</label><select id="paid" required value={h.paid_from} onChange={(e) => setHead('paid_from', e.target.value)}><option value="">—</option>{p.cash.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>}
         {p.note && <div className="fld"><label htmlFor="ap">{L.appliesTo}</label><select id="ap" value={h.applies_to} onChange={(e) => setHead('applies_to', e.target.value)}><option value="">—</option>{targets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>}
         <div className="fld"><label htmlFor="ref">{p.side === 'purchase' ? L.vendorRef : L.reference}</label><input id="ref" value={h.reference} onChange={(e) => setHead('reference', e.target.value)} /></div>
@@ -135,11 +135,12 @@ export default function DocForm(p: DocFormProps) {
         <div className="big"><span>{p.expense ? L.paid : L.netDue}</span><b className="n">AED {fmt(net)}</b></div>
       </div>
 
+      {(p.kind === 'quotation' || p.kind === 'proforma') && <p className="note">{L.noLedgerNote}</p>}
       <div className="fld"><label htmlFor="notes">{L.notes}</label><textarea id="notes" rows={2} value={h.notes} onChange={(e) => setHead('notes', e.target.value)} style={{ minHeight: 60, padding: 10 }} /></div>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="tools">
         <button className="btn" type="submit" disabled={pending}>{pending ? '…' : L.saveDraft}</button>
-        {p.canPost && <button className="btn y" type="button" disabled={pending || total <= 0} onClick={() => submit('post')}>{pending ? '…' : L.saveAndPost}</button>}
+        {p.canPost && <button className="btn y" type="button" disabled={pending || total <= 0} onClick={() => submit('post')}>{pending ? '…' : p.kind === 'ipc' ? L.saveAndCertify : p.kind === 'quotation' || p.kind === 'proforma' ? L.saveAndIssue : L.saveAndPost}</button>}
       </div>
     </form>
   );
