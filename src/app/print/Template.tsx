@@ -27,7 +27,7 @@ function Lb({ en, ar, lang }: { en: string; ar: string; lang: string }) {
 export default function Template({ s, co, party, doc, lines, sample }: { s: TplSettings; co: TplCompany; party: TplParty; doc: TplDoc; lines: TplLine[]; sample?: boolean }) {
   const L = s.tpl_lang;
   const lab = KIND_LABEL[doc.kind];
-  const sales = doc.kind === 'invoice' || doc.kind === 'ipc' || doc.kind === 'credit_note';
+  const sales = doc.kind === 'invoice' || doc.kind === 'ipc' || doc.kind === 'credit_note' || doc.kind === 'quotation' || doc.kind === 'proforma';
   const ipc = doc.kind === 'ipc' || doc.kind === 'sc_ipc';
   const contract = Number(doc.project?.contract_value ?? 0);
   const dir = L === 'ar' ? 'rtl' : 'ltr';
@@ -68,7 +68,7 @@ export default function Template({ s, co, party, doc, lines, sample }: { s: TplS
         <table className="kvt"><tbody>
           <tr><th><Lb en="Number" ar="الرقم" lang={L} /></th><td>{doc.number}{ipc && doc.ipc_no ? ` (#${doc.ipc_no})` : ''}</td></tr>
           <tr><th><Lb en="Date" ar="التاريخ" lang={L} /></th><td>{doc.doc_date}</td></tr>
-          {doc.due_date && <tr><th><Lb en="Due date" ar="تاريخ الاستحقاق" lang={L} /></th><td>{doc.due_date}</td></tr>}
+          {doc.due_date && <tr><th>{doc.kind === 'quotation' ? <Lb en="Valid until" ar="صالح حتى" lang={L} /> : <Lb en="Due date" ar="تاريخ الاستحقاق" lang={L} />}</th><td>{doc.due_date}</td></tr>}
           {doc.project && <tr><th><Lb en="Project" ar="المشروع" lang={L} /></th><td>{doc.project.code} · {doc.project.name}</td></tr>}
           {doc.reference && <tr><th><Lb en="Reference" ar="المرجع" lang={L} /></th><td>{doc.reference}</td></tr>}
         </tbody></table>

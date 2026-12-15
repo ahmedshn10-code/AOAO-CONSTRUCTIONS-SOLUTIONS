@@ -1,3 +1,4 @@
+import { inLedger } from '@/lib/docs';
 import { ctx, isDate, today } from '@/lib/company';
 import { money } from '@/lib/i18n';
 
@@ -20,8 +21,9 @@ export default async function Vat({ params, searchParams }: { params: Promise<{ 
   const sales = { std: 0, stdVat: 0, zero: 0 }, purch = { std: 0, stdVat: 0, zero: 0 };
   for (const l of lines) {
     const k = l.docs.kind;
+    if (!inLedger(k)) continue; // IPC certificates, quotations and proformas carry no VAT
     const s = k === 'credit_note' || k === 'debit_note' ? -1 : 1;
-    const box = k === 'invoice' || k === 'ipc' || k === 'credit_note' ? sales : purch;
+    const box = k === 'invoice' || k === 'credit_note' ? sales : purch;
     if (Number(l.vat_rate) > 0) { box.std += s * Number(l.amount); box.stdVat += s * Number(l.vat); } else box.zero += s * Number(l.amount);
   }
   const net = sales.stdVat - purch.stdVat;

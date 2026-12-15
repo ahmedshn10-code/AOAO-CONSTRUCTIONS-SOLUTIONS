@@ -16,7 +16,7 @@ export default async function NewPayment({ params, searchParams }: { params: Pro
     sb.from('bank_accounts').select('id, name, kind').eq('company_id', cid).order('kind').order('name'),
     sb.from('projects').select('id, code, name').eq('company_id', cid).order('code'),
     sb.from('doc_list').select('id, number, contact_id, doc_date, due_date, net, due, project_id').eq('company_id', cid).eq('status', 'posted')
-      .in('kind', kind === 'receipt' ? ['invoice', 'ipc'] : ['bill', 'sc_ipc']).gt('due', 0).order('doc_date'),
+      .in('kind', kind === 'receipt' ? ['invoice'] : ['bill', 'sc_ipc']).gt('due', 0).order('doc_date'),
   ]);
   return (
     <PaymentForm cid={cid} kind={kind} today={today()} contact={sp.contact} doc={sp.doc}

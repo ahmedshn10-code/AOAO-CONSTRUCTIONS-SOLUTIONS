@@ -13,7 +13,7 @@ export default async function ProjectReport({ params, searchParams }: { params: 
     sb.from('projects').select('id, code, name, contract_value, budget, progress, status, contacts(name)').eq('company_id', cid).order('code'),
     sb.from('journal_lines').select('debit, credit, project_id, accounts!inner(type, system_key), cost_codes(code), journal_entries!inner(entry_date)')
       .eq('company_id', cid).not('project_id', 'is', null).lte('journal_entries.entry_date', to).limit(50000),
-    sb.from('doc_list').select('project_id, kind, subtotal, retention, due').eq('company_id', cid).eq('status', 'posted').in('kind', ['ipc', 'invoice', 'sc_ipc', 'bill']).lte('doc_date', to),
+    sb.from('doc_list').select('id, project_id, kind, subtotal, retention, due, source_id').eq('company_id', cid).eq('status', 'posted').in('kind', ['ipc', 'invoice', 'sc_ipc', 'bill']).lte('doc_date', to),
   ]);
   const lines = (data ?? []) as unknown as Ln[];
   const codes = new Set<string>();
@@ -27,12 +27,15 @@ export default async function ProjectReport({ params, searchParams }: { params: 
     }
     agg.set(l.project_id, a);
   }
-  const docs = (ipcs ?? []) as { project_id: string | null; kind: string; subtotal: number; retention: number; due: number }[];
+  const all = (ipcs ?? []) as { id: string; project_id: string | null; kind: string; subtotal: number; retention: number; due: number; source_id: string | null }[];
+  // An IPC that already became a tax invoice is counted once, through its invoice.
+  const invoiced = new Set(all.filter((d) => d.kind === 'invoice' && d.source_id).map((d) => d.source_id));
+  const docs = all.filter((d) => !(d.kind === 'ipc' && invoiced.has(d.id)));
   const sumDocs = (pid: string, kinds: string[], f: 'subtotal' | 'retention' | 'due') => docs.filter((d) => d.project_id === pid && kinds.includes(d.kind)).reduce((s, d) => s + Number(d[f]), 0);
   const codeList = [...codes].sort();
   const rows = (projects ?? []).map((p) => {
     const a = agg.get(p.id) ?? { rev: 0, cost: 0, byCode: new Map<string, number>() };
-    return { p, ...a, certified: sumDocs(p.id, ['ipc', 'invoice'], 'subtotal'), retHeld: sumDocs(p.id, ['ipc', 'invoice'], 'retention'), owed: sumDocs(p.id, ['ipc', 'invoice'], 'due'), subOwed: sumDocs(p.id, ['sc_ipc', 'bill'], 'due') };
+    return { p, ...a, certified: sumDocs(p.id, ['ipc', 'invoice'], 'subtotal'), retHeld: sumDocs(p.id, ['invoice'], 'retention'), owed: sumDocs(p.id, ['invoice'], 'due'), subOwed: sumDocs(p.id, ['sc_ipc', 'bill'], 'due') };
   });
   const T2 = rows.reduce((s, r) => ({ c: s.c + Number(r.p.contract_value), cert: s.cert + r.certified, rev: s.rev + r.rev, cost: s.cost + r.cost }), { c: 0, cert: 0, rev: 0, cost: 0 });
   return (

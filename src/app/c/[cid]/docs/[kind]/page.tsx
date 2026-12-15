@@ -4,14 +4,14 @@ import { ctx, today } from '@/lib/company';
 import { money } from '@/lib/i18n';
 import { isKind, kindLabel, payable, sideOf } from '@/lib/docs';
 
-type Row = { id: string; number: string; doc_date: string; due_date: string | null; status: string; contact_name: string | null; project_code: string | null; total: number; net: number; due: number; ipc_no: number | null; reference: string | null };
+type Row = { id: string; number: string; doc_date: string; due_date: string | null; status: string; contact_name: string | null; project_code: string | null; total: number; net: number; due: number; ipc_no: number | null; reference: string | null; stage: string | null };
 
 export default async function DocList({ params, searchParams }: { params: Promise<{ cid: string; kind: string }>; searchParams: Promise<{ e?: string; status?: string; q?: string }> }) {
   const { cid, kind } = await params;
   if (!isKind(kind)) notFound();
   const sp = await searchParams;
   const { sb, T, lang, canPost, canDraft } = await ctx(cid);
-  let query = sb.from('doc_list').select('id, number, doc_date, due_date, status, contact_name, project_code, total, net, due, ipc_no, reference')
+  let query = sb.from('doc_list').select('id, number, doc_date, due_date, status, contact_name, project_code, total, net, due, ipc_no, reference, stage')
     .eq('company_id', cid).eq('kind', kind).order('doc_date', { ascending: false }).order('number', { ascending: false }).limit(300);
   if (sp.status === 'draft' || sp.status === 'submitted' || sp.status === 'posted') query = query.eq('status', sp.status);
   if (sp.status === 'open') query = query.eq('status', 'posted').gt('due', 0);
@@ -22,7 +22,7 @@ export default async function DocList({ params, searchParams }: { params: Promis
   const canNew = sideOf(kind) === 'sales' ? canPost : canDraft;
   const td = today();
   const owed = rows.reduce((s, r) => s + Number(r.due), 0);
-  const filters: [string, string][] = [['', T('all')], ['draft', T('draft')], ['submitted', T('submitted')], ['posted', T('posted')], ...(payable(kind) ? [['open', T('unpaid')] as [string, string]] : [])];
+  const filters: [string, string][] = [['', T('all')], ['draft', T('draft')], ['submitted', T('submitted')], ['posted', T(kind === 'ipc' ? 'certifiedSt' : kind === 'quotation' || kind === 'proforma' ? 'issued' : 'posted')], ...(payable(kind) ? [['open', T('unpaid')] as [string, string]] : [])];
   return (
     <>
       <div className="head"><h1>{kindLabel(kind, lang, true)}</h1>
@@ -46,7 +46,7 @@ export default async function DocList({ params, searchParams }: { params: Promis
                 <td>{r.contact_name}</td><td>{r.project_code}</td>
                 <td className="n">{money(r.total)}</td>
                 {payable(kind) && <td className={`n${late ? ' neg' : ''}`}>{r.status === 'posted' ? money(r.due) : ''}</td>}
-                <td><StatusTag s={r.status} due={Number(r.due)} pay={payable(kind)} T={T} /></td>
+                <td><StatusTag s={r.status} due={Number(r.due)} pay={payable(kind)} T={T} kind={kind} stage={r.stage} /></td>
               </tr>
             );
           })}</tbody>
@@ -56,10 +56,11 @@ export default async function DocList({ params, searchParams }: { params: Promis
   );
 }
 
-function StatusTag({ s, due, pay, T }: { s: string; due: number; pay: boolean; T: (k: 'draft' | 'submitted' | 'posted' | 'paid' | 'unpaid') => string }) {
+function StatusTag({ s, due, pay, T, kind, stage }: { s: string; due: number; pay: boolean; T: (k: 'draft' | 'submitted' | 'posted' | 'paid' | 'unpaid' | 'certifiedSt' | 'issued' | 'st_sent' | 'st_accepted' | 'st_rejected') => string; kind: string; stage: string | null }) {
   if (s === 'draft') return <span className="tag">{T('draft')}</span>;
   if (s === 'submitted') return <span className="tag y">{T('submitted')}</span>;
   if (pay && due <= 0) return <span className="tag g">{T('paid')}</span>;
   if (pay) return <span className="tag o">{T('unpaid')}</span>;
-  return <span className="tag g">{T('posted')}</span>;
+  if (kind === 'quotation' && stage) return <span className={`tag${stage === 'accepted' ? ' g' : stage === 'rejected' ? ' o' : ' y'}`}>{T(`st_${stage}` as 'st_sent')}</span>;
+  return <span className="tag g">{T(kind === 'ipc' ? 'certifiedSt' : kind === 'proforma' ? 'issued' : 'posted')}</span>;
 }

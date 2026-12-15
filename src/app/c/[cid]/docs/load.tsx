@@ -6,7 +6,7 @@ import DocForm from './DocForm';
 
 const LABELS = ['customer', 'vendor', 'project', 'date', 'dueDate', 'paidFrom', 'appliesTo', 'reference', 'vendorRef', 'retentionPct', 'contract', 'prevCertified',
   'cumToDate', 'thisPeriod', 'progress', 'ipcHint', 'description', 'account', 'costCode', 'qty', 'rate', 'vatPct', 'amount', 'del', 'addLine', 'addAdvanceRecovery',
-  'advanceRecovery', 'workThisPeriod', 'subtotal', 'vat', 'total', 'retention', 'taxable', 'netDue', 'paid', 'notes', 'saveDraft', 'saveAndPost'] as const;
+  'advanceRecovery', 'workThisPeriod', 'subtotal', 'vat', 'total', 'retention', 'taxable', 'netDue', 'paid', 'notes', 'saveDraft', 'saveAndPost', 'saveAndCertify', 'saveAndIssue', 'validUntil', 'noLedgerNote'] as const;
 
 /** Server part of the new and edit pages: loads every list the form needs. */
 export default async function DocFormPage({ cid, kind, initial, accCode }: { cid: string; kind: Kind; initial?: DocIn & { number?: string; status?: string }; accCode?: string }) {
@@ -20,7 +20,7 @@ export default async function DocFormPage({ cid, kind, initial, accCode }: { cid
     sb.from('cost_codes').select('id, code, name, name_ar').eq('company_id', cid).order('code'),
     sb.from('bank_accounts').select('id, name, kind').eq('company_id', cid).order('kind').order('name'),
     isIpc(kind) ? sb.from('docs').select('id, project_id, contact_id, subtotal').eq('company_id', cid).eq('kind', kind).eq('status', 'posted') : Promise.resolve({ data: [] }),
-    isNote(kind) ? sb.from('docs').select('id, number, contact_id, total').eq('company_id', cid).eq('status', 'posted').in('kind', kind === 'credit_note' ? ['invoice', 'ipc'] : ['bill', 'sc_ipc']).order('doc_date', { ascending: false }).limit(300) : Promise.resolve({ data: [] }),
+    isNote(kind) ? sb.from('docs').select('id, number, contact_id, total').eq('company_id', cid).eq('status', 'posted').in('kind', kind === 'credit_note' ? ['invoice'] : ['bill', 'sc_ipc']).order('doc_date', { ascending: false }).limit(300) : Promise.resolve({ data: [] }),
   ]);
   const nm = (x: { name: string; name_ar?: string | null }) => (lang === 'ar' ? x.name_ar || x.name : x.name);
   const all = accs ?? [];

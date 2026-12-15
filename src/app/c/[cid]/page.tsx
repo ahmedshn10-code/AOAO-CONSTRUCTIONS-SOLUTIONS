@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ctx, today } from '@/lib/company';
 import { money } from '@/lib/i18n';
-import { kindLabel, type Kind } from '@/lib/docs';
+import { inLedger, kindLabel, type Kind } from '@/lib/docs';
 
 type Doc = { id: string; kind: Kind; number: string; status: string; doc_date: string; due_date: string | null; total: number; due: number; contact_name: string | null };
 type Tile = { href: string; title: string; main: string; sub?: string; warn?: string; add?: string; addLabel?: string; hl?: boolean };
@@ -53,8 +53,9 @@ export default async function Dashboard({ params }: { params: Promise<{ cid: str
 
   let vatOut = 0, vatIn = 0;
   for (const l of (vatLines ?? []) as unknown as { vat: number; docs: { kind: string } }[]) {
-    const k = l.docs.kind; const s = k === 'credit_note' || k === 'debit_note' ? -1 : 1;
-    if (k === 'invoice' || k === 'ipc' || k === 'credit_note') vatOut += s * Number(l.vat); else vatIn += s * Number(l.vat);
+    const k = l.docs.kind; if (!inLedger(k)) continue;
+    const s = k === 'credit_note' || k === 'debit_note' ? -1 : 1;
+    if (k === 'invoice' || k === 'credit_note') vatOut += s * Number(l.vat); else vatIn += s * Number(l.vat);
   }
 
   const aed = (v: number) => `AED ${money(v)}`;
@@ -63,7 +64,7 @@ export default async function Dashboard({ params }: { params: Promise<{ cid: str
   const lateNote = (k: Kind) => (late(k) ? `${T('overdue')} ${money(late(k))}` : undefined);
   const groups: { title: string; tiles: Tile[] }[] = [
     { title: T('gSales'), tiles: [
-      { href: `${c}/docs/ipc`, title: K('ipc'), main: aed(due('ipc')), sub: `${T('due')} · ${posted('ipc').length} ${T('docsCount')}`, warn: lateNote('ipc'), add: canPost ? `${c}/docs/ipc/new` : undefined },
+      { href: `${c}/docs/ipc`, title: K('ipc'), main: aed(thisMonth('ipc')), sub: `${T('thisMonthLabel')} · ${posted('ipc').length} ${T('docsCount')}`, add: canPost ? `${c}/docs/ipc/new` : undefined },
       { href: `${c}/docs/invoice`, title: K('invoice'), main: aed(due('invoice')), sub: `${T('due')} · ${posted('invoice').length} ${T('docsCount')}`, warn: lateNote('invoice'), add: canPost ? `${c}/docs/invoice/new` : undefined },
       { href: `${c}/payments/receipt`, title: T('receipts'), main: aed(received), sub: T('receivedThisMonth'), add: canPost ? `${c}/payments/receipt/new` : undefined },
       { href: `${c}/docs/credit_note`, title: K('credit_note'), main: aed(thisMonth('credit_note')), sub: T('thisMonthLabel'), add: canPost ? `${c}/docs/credit_note/new` : undefined },
