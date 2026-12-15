@@ -6,7 +6,7 @@ import DocForm from './DocForm';
 
 const LABELS = ['customer', 'vendor', 'project', 'date', 'dueDate', 'paidFrom', 'appliesTo', 'reference', 'vendorRef', 'retentionPct', 'contract', 'prevCertified',
   'cumToDate', 'thisPeriod', 'progress', 'ipcHint', 'description', 'account', 'costCode', 'qty', 'rate', 'vatPct', 'amount', 'del', 'addLine', 'addAdvanceRecovery',
-  'advanceRecovery', 'workThisPeriod', 'subtotal', 'vat', 'total', 'retention', 'netDue', 'paid', 'notes', 'saveDraft', 'saveAndPost'] as const;
+  'advanceRecovery', 'workThisPeriod', 'subtotal', 'vat', 'total', 'retention', 'taxable', 'netDue', 'paid', 'notes', 'saveDraft', 'saveAndPost'] as const;
 
 /** Server part of the new and edit pages: loads every list the form needs. */
 export default async function DocFormPage({ cid, kind, initial, accCode }: { cid: string; kind: Kind; initial?: DocIn & { number?: string; status?: string }; accCode?: string }) {

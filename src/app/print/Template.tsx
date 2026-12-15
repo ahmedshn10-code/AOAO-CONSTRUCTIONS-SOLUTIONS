@@ -104,9 +104,10 @@ export default function Template({ s, co, party, doc, lines, sample }: { s: TplS
         </div>
         <table className="tots"><tbody>
           <tr><th><Lb en="Total excl. VAT" ar="الإجمالي قبل الضريبة" lang={L} /></th><td>{m(doc.subtotal)}</td></tr>
-          <tr><th><Lb en="VAT" ar="ضريبة القيمة المضافة" lang={L} /></th><td>{m(doc.vat)}</td></tr>
-          <tr><th><Lb en="Total incl. VAT" ar="الإجمالي شامل الضريبة" lang={L} /></th><td>{m(doc.total)}</td></tr>
           {Number(doc.retention) > 0 && <tr><th><Lb en={`Less retention ${Number(doc.ret_pct)}%`} ar={`يخصم محتجز ${Number(doc.ret_pct)}%`} lang={L} /></th><td>({m(doc.retention)})</td></tr>}
+          {Number(doc.retention) > 0 && <tr><th><Lb en="Taxable amount" ar="المبلغ الخاضع للضريبة" lang={L} /></th><td>{m(Number(doc.subtotal) - Number(doc.retention))}</td></tr>}
+          <tr><th><Lb en="VAT" ar="ضريبة القيمة المضافة" lang={L} /></th><td>{m(doc.vat)}</td></tr>
+          {!(Number(doc.retention) > 0) && <tr><th><Lb en="Total incl. VAT" ar="الإجمالي شامل الضريبة" lang={L} /></th><td>{m(doc.total)}</td></tr>}
           <tr className="grand"><th><Lb en="Amount due (AED)" ar="المبلغ المستحق (درهم)" lang={L} /></th><td>{m(doc.net)}</td></tr>
         </tbody></table>
       </section>
