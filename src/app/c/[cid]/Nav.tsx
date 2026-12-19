@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Group = { icon?: string; title?: string; items: [string, string][] };
 
@@ -17,7 +17,7 @@ const P: Record<string, string> = {
 function Ico({ n }: { n?: string }) {
   if (!n || !P[n]) return null;
   return (
-    <svg className="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={P[n]} />
     </svg>
   );
@@ -28,43 +28,50 @@ export default function Nav({ cid, groups }: { cid: string; groups: Group[] }) {
   const base = `/c/${cid}`;
   const full = (href: string) => (href ? `${base}/${href}` : base);
   const isOn = (href: string) => (href ? path.startsWith(full(href)) : path === base);
-  const activeGroup = groups.findIndex((g) => g.title && g.items.some(([h]) => isOn(h)));
-  const [open, setOpen] = useState<Record<number, boolean>>(() => (activeGroup >= 0 ? { [activeGroup]: true } : {}));
+  const [open, setOpen] = useState<number | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
 
+  useEffect(() => setOpen(null), [path]);
   useEffect(() => {
-    if (activeGroup >= 0) setOpen((o) => (o[activeGroup] ? o : { ...o, [activeGroup]: true }));
-  }, [activeGroup]);
+    if (open === null) return;
+    const click = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
+    document.addEventListener('mousedown', click);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', click); document.removeEventListener('keydown', key); };
+  }, [open]);
 
   return (
-    <>
+    <div className="tnav" ref={ref}>
       {groups.map((g, i) => {
         if (!g.title) {
           return g.items.map(([href, label]) => {
             const on = isOn(href);
             return (
-              <Link key={href || 'home'} href={full(href)} className={`nav top1${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
+              <Link key={href || 'home'} href={full(href)} className={`tl${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
                 <Ico n={g.icon} />{label}
               </Link>
             );
           });
         }
-        const isOpen = !!open[i];
+        const act = g.items.some(([h]) => isOn(h));
+        const isOpen = open === i;
         return (
-          <div key={i} className={`ng${isOpen ? ' open' : ''}${i === activeGroup ? ' act' : ''}`}>
-            <button type="button" className="gh" aria-expanded={isOpen} onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}>
-              <span className="chev" aria-hidden="true">›</span>
-              <Ico n={g.icon} />
-              <span>{g.title}</span>
+          <div key={i} className={`dd${isOpen ? ' open' : ''}`}>
+            <button type="button" className={`tl${act ? ' on' : ''}`} aria-expanded={isOpen} aria-haspopup="true" onClick={() => setOpen(isOpen ? null : i)}>
+              <Ico n={g.icon} />{g.title}<span className="caret" aria-hidden="true">▾</span>
             </button>
-            <div className="gi">
-              {g.items.map(([href, label]) => {
-                const on = isOn(href);
-                return <Link key={href} href={full(href)} className={`nav${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>{label}</Link>;
-              })}
-            </div>
+            {isOpen && (
+              <div className="menu">
+                {g.items.map(([href, label]) => {
+                  const on = isOn(href);
+                  return <Link key={href} href={full(href)} className={on ? 'on' : undefined} aria-current={on ? 'page' : undefined}>{label}</Link>;
+                })}
+              </div>
+            )}
           </div>
         );
       })}
-    </>
+    </div>
   );
 }
