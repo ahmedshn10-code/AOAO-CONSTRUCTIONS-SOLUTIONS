@@ -152,6 +152,78 @@ export async function addBank(cid: string, f: FormData) {
   back(`/c/${cid}/banks`);
 }
 
+// ---------- quick add from inside a form (returns the new option instead of redirecting) ----------
+
+export type QuickOpt = { id: string; label: string; terms?: number; contract?: number; client_id?: string | null };
+type QuickRes = { error?: string; opt?: QuickOpt };
+const qs = (d: Record<string, string>, k: string) => String(d[k] ?? '').trim();
+
+export async function quickContact(cid: string, d: Record<string, string>): Promise<QuickRes> {
+  if (!okId(cid)) return { error: 'Bad company' };
+  const sb = await supabaseServer();
+  const kind = qs(d, 'kind');
+  const name = qs(d, 'name');
+  if (!name) return { error: 'Name is required' };
+  const terms = Number(qs(d, 'terms')) || 30;
+  const { data, error } = await sb.from('contacts').insert({
+    company_id: cid, kind: kind === 'customer' ? 'customer' : 'vendor', vendor_type: kind === 'customer' ? null : kind === 'subcontractor' ? 'subcontractor' : 'supplier',
+    name, trn: qs(d, 'trn') || null, phone: qs(d, 'phone') || null, email: qs(d, 'email') || null, payment_terms: terms,
+  }).select('id, name, payment_terms').single();
+  if (error) return { error: error.message };
+  revalidatePath(`/c/${cid}`, 'layout');
+  return { opt: { id: data.id, label: data.name, terms: data.payment_terms } };
+}
+
+export async function quickProject(cid: string, d: Record<string, string>): Promise<QuickRes> {
+  if (!okId(cid)) return { error: 'Bad company' };
+  const sb = await supabaseServer();
+  const code = qs(d, 'code'), name = qs(d, 'name');
+  if (!code || !name) return { error: 'Code and name are required' };
+  const client = qs(d, 'client_id');
+  const { data, error } = await sb.from('projects').insert({
+    company_id: cid, code, name, client_id: okId(client) ? client : null, contract_value: Number(qs(d, 'contract')) || 0, status: 'active',
+  }).select('id, code, name, contract_value, client_id').single();
+  if (error) return { error: error.message };
+  revalidatePath(`/c/${cid}`, 'layout');
+  return { opt: { id: data.id, label: `${data.code} ${data.name}`, contract: Number(data.contract_value), client_id: data.client_id } };
+}
+
+export async function quickAccount(cid: string, d: Record<string, string>): Promise<QuickRes> {
+  if (!okId(cid)) return { error: 'Bad company' };
+  const sb = await supabaseServer();
+  const parent = qs(d, 'parent_id');
+  if (!okId(parent)) return { error: 'Choose the group the account goes under' };
+  let code = qs(d, 'code');
+  if (!code) {
+    // Next free code: last numeric code under the group, plus 10.
+    const { data: sib } = await sb.from('accounts').select('code').eq('company_id', cid).eq('parent_id', parent);
+    const { data: par } = await sb.from('accounts').select('code').eq('id', parent).single();
+    const nums = (sib ?? []).map((x) => x.code).filter((c) => /^\d+$/.test(c)).map(Number);
+    const base = nums.length ? Math.max(...nums) : Number(String(par?.code ?? '9').padEnd(4, '0'));
+    const { data: taken } = await sb.from('accounts').select('code').eq('company_id', cid);
+    const used = new Set((taken ?? []).map((x) => x.code));
+    let n = base + (nums.length ? 10 : 10);
+    while (used.has(String(n))) n += 1;
+    code = String(n);
+  }
+  const { data: id, error } = await sb.rpc('save_account', { p_company: cid, p: { parent_id: parent, code, name: qs(d, 'name'), name_ar: qs(d, 'name_ar'), is_group: false } });
+  if (error) return { error: error.message };
+  revalidatePath(`/c/${cid}`, 'layout');
+  return { opt: { id: id as string, label: `${code} ${qs(d, 'name')}` } };
+}
+
+export async function quickCash(cid: string, d: Record<string, string>): Promise<QuickRes> {
+  if (!okId(cid)) return { error: 'Bad company' };
+  const sb = await supabaseServer();
+  const kind = qs(d, 'kind') === 'petty' ? 'petty' : 'bank';
+  const { data: id, error } = await sb.rpc('create_cash_account', {
+    p_company: cid, p_name: qs(d, 'name'), p_kind: kind, p_bank: qs(d, 'bank') || null, p_iban: qs(d, 'iban') || null, p_custodian: qs(d, 'custodian') || null,
+  });
+  if (error) return { error: error.message };
+  revalidatePath(`/c/${cid}`, 'layout');
+  return { opt: { id: id as string, label: qs(d, 'name') } };
+}
+
 export async function postTransfer(cid: string, f: FormData) {
   const sb = await supabaseServer();
   const { error } = await sb.rpc('post_transfer', {

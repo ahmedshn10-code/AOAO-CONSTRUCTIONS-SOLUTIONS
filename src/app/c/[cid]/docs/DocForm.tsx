@@ -1,7 +1,8 @@
 'use client';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { saveDoc, type DocIn } from '@/app/actions';
+import { saveDoc, quickContact, quickProject, quickAccount, quickCash, type DocIn, type QuickOpt } from '@/app/actions';
+import QuickAdd from '../QuickAdd';
 
 type Opt = { id: string; label: string };
 type Contact = Opt & { terms: number };
@@ -15,7 +16,7 @@ const addDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`)
 export type DocFormProps = {
   cid: string; kind: string; title: string; side: 'sales' | 'purchase'; ipc: boolean; retention: boolean; note: boolean; expense: boolean;
   L: Record<string, string>; today: string; vatRate: number; defaultAccount: string; advanceAccount: string; canPost: boolean;
-  contacts: Contact[]; projects: Project[]; accounts: Opt[]; costCodes: Opt[]; cash: Opt[]; noteTargets: (Opt & { contact_id: string })[];
+  contacts: Contact[]; projects: Project[]; accounts: Opt[]; costCodes: Opt[]; cash: Opt[]; groups: Opt[]; noteTargets: (Opt & { contact_id: string })[];
   ipcHistory: { project_id: string; contact_id: string | null; subtotal: number }[];
   initial?: DocIn & { number?: string };
 };
@@ -35,14 +36,23 @@ export default function DocForm(p: DocFormProps) {
     : [p.ipc ? { ...blank(), description: L.workThisPeriod } : blank()]);
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
+  // Lists the user can add to from inside the form.
+  const [contacts, setContacts] = useState<Contact[]>(p.contacts);
+  const [projects, setProjects] = useState<Project[]>(p.projects);
+  const [accounts, setAccounts] = useState<Opt[]>(p.accounts);
+  const [cash, setCash] = useState<Opt[]>(p.cash);
+  const qa = { saveLabel: L.save, cancelLabel: L.cancel, addLabel: L.quickAdd };
+  const vendorDefault = p.kind === 'sc_ipc' ? 'subcontractor' : 'supplier';
+  const addContact = (o: QuickOpt) => { setContacts((c) => [...c, { id: o.id, label: o.label, terms: o.terms ?? 30 }].sort((a, b) => a.label.localeCompare(b.label))); setHead('contact_id', o.id); };
+  const addProject = (o: QuickOpt) => { setProjects((x) => [...x, { id: o.id, label: o.label, contract: o.contract ?? 0, client_id: o.client_id ?? null }]); setHead('project_id', o.id); };
 
   const prev = useMemo(() => p.ipcHistory.filter((x) => x.project_id === h.project_id && (p.kind === 'ipc' || x.contact_id === h.contact_id)).reduce((s, x) => s + Number(x.subtotal), 0), [p.ipcHistory, p.kind, h.project_id, h.contact_id]);
-  const project = p.projects.find((x) => x.id === h.project_id);
+  const project = projects.find((x) => x.id === h.project_id);
 
   const setHead = (k: keyof typeof h, v: string) => setH((o) => {
     const n = { ...o, [k]: v };
-    if (k === 'contact_id' && !o.due_date) { const c = p.contacts.find((x) => x.id === v); if (c && !p.expense) n.due_date = addDays(o.doc_date, c.terms || 30); }
-    if (k === 'project_id' && p.side === 'sales' && !o.contact_id) { const pr = p.projects.find((x) => x.id === v); if (pr?.client_id) n.contact_id = pr.client_id; }
+    if (k === 'contact_id' && !o.due_date) { const c = contacts.find((x) => x.id === v); if (c && !p.expense) n.due_date = addDays(o.doc_date, c.terms || 30); }
+    if (k === 'project_id' && p.side === 'sales' && !o.contact_id) { const pr = projects.find((x) => x.id === v); if (pr?.client_id) n.contact_id = pr.client_id; }
     return n;
   });
   const setLine = (i: number, k: keyof Line, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
@@ -81,15 +91,27 @@ export default function DocForm(p: DocFormProps) {
     <form className="form" onSubmit={(e) => { e.preventDefault(); submit('view'); }}>
       <div className="head"><h1>{p.title}{init?.number ? ` ${init.number}` : ''}</h1></div>
       <div className="cols">
-        {!p.expense || p.contacts.length ? (
+        {!p.expense || contacts.length || p.canPost ? (
           <div className="fld"><label htmlFor="contact">{p.side === 'sales' ? L.customer : L.vendor}{p.expense ? '' : ' *'}</label>
-            <select id="contact" value={h.contact_id} onChange={(e) => setHead('contact_id', e.target.value)} required={!p.expense}><option value="">—</option>{p.contacts.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></div>
+            <div className="qsel"><select id="contact" value={h.contact_id} onChange={(e) => setHead('contact_id', e.target.value)} required={!p.expense}><option value="">—</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
+              {p.canPost && <QuickAdd {...qa} title={p.side === 'sales' ? L.newCustomer : L.newVendor} save={(d) => quickContact(p.cid, p.side === 'sales' ? { ...d, kind: 'customer' } : d)} onAdded={addContact} fields={[
+                ...(p.side === 'sales' ? [] : [{ name: 'kind', label: L.vendorKind, type: 'select' as const, options: [{ value: 'subcontractor', label: L.subcontractor }, { value: 'supplier', label: L.supplier }], defaultValue: vendorDefault }]),
+                { name: 'name', label: L.name, required: true }, { name: 'trn', label: L.trn, dir: 'ltr' }, { name: 'phone', label: L.phone, dir: 'ltr' }, { name: 'email', label: L.email, type: 'email', dir: 'ltr' },
+                { name: 'terms', label: L.terms, type: 'number', defaultValue: '30' },
+              ]} />}</div></div>
         ) : null}
         <div className="fld"><label htmlFor="project">{L.project}{p.ipc ? ' *' : ''}</label>
-          <select id="project" value={h.project_id} onChange={(e) => setHead('project_id', e.target.value)} required={p.ipc}><option value="">—</option>{p.projects.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
+          <div className="qsel"><select id="project" value={h.project_id} onChange={(e) => setHead('project_id', e.target.value)} required={p.ipc}><option value="">—</option>{projects.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+            {p.canPost && <QuickAdd {...qa} title={L.newProject} save={(d) => quickProject(p.cid, { ...d, client_id: p.side === 'sales' ? h.contact_id : '' })} onAdded={addProject} fields={[
+              { name: 'code', label: L.code, required: true, dir: 'ltr' }, { name: 'name', label: L.name, required: true }, { name: 'contract', label: L.contract, type: 'number' },
+            ]} />}</div></div>
         <div className="fld"><label htmlFor="date">{L.date} *</label><input id="date" type="date" required value={h.doc_date} onChange={(e) => setHead('doc_date', e.target.value)} /></div>
         {!p.expense && !p.note && <div className="fld"><label htmlFor="due">{p.kind === 'quotation' ? L.validUntil : L.dueDate}</label><input id="due" type="date" value={h.due_date} onChange={(e) => setHead('due_date', e.target.value)} /></div>}
-        {p.expense && <div className="fld"><label htmlFor="paid">{L.paidFrom} *</label><select id="paid" required value={h.paid_from} onChange={(e) => setHead('paid_from', e.target.value)}><option value="">—</option>{p.cash.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>}
+        {p.expense && <div className="fld"><label htmlFor="paid">{L.paidFrom} *</label><div className="qsel"><select id="paid" required value={h.paid_from} onChange={(e) => setHead('paid_from', e.target.value)}><option value="">—</option>{cash.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+          {p.canPost && <QuickAdd {...qa} title={L.newCashAcc} save={(d) => quickCash(p.cid, d)} onAdded={(o) => { setCash((c) => [...c, o]); setHead('paid_from', o.id); }} fields={[
+            { name: 'kind', label: L.type, type: 'select', options: [{ value: 'petty', label: L.petty }, { value: 'bank', label: L.bankAccount }], defaultValue: 'petty' },
+            { name: 'name', label: L.name, required: true }, { name: 'custodian', label: L.custodian }, { name: 'bank', label: L.bankName },
+          ]} />}</div></div>}
         {p.note && <div className="fld"><label htmlFor="ap">{L.appliesTo}</label><select id="ap" value={h.applies_to} onChange={(e) => setHead('applies_to', e.target.value)}><option value="">—</option>{targets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>}
         <div className="fld"><label htmlFor="ref">{p.side === 'purchase' ? L.vendorRef : L.reference}</label><input id="ref" value={h.reference} onChange={(e) => setHead('reference', e.target.value)} /></div>
         {p.retention && <div className="fld"><label htmlFor="ret">{L.retentionPct}</label><input id="ret" type="number" step="0.01" min="0" max="100" inputMode="decimal" value={h.ret_pct} onChange={(e) => setHead('ret_pct', e.target.value)} /></div>}
@@ -111,7 +133,11 @@ export default function DocForm(p: DocFormProps) {
         {lines.map((l, i) => (
           <div className={`drow${p.side === 'purchase' ? ' cc' : ''}`} key={i}>
             <input className="dd" aria-label={L.description} value={l.description} onChange={(e) => setLine(i, 'description', e.target.value)} />
-            <select aria-label={L.account} value={l.account_id} onChange={(e) => setLine(i, 'account_id', e.target.value)}><option value="">—</option>{p.accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
+            <div className="qsel"><select aria-label={L.account} value={l.account_id} onChange={(e) => setLine(i, 'account_id', e.target.value)}><option value="">—</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
+              {p.canPost && p.groups.length > 0 && <QuickAdd {...qa} title={L.newAccount} save={(d) => quickAccount(p.cid, d)} onAdded={(o) => { setAccounts((a) => [...a, o].sort((x, y) => x.label.localeCompare(y.label))); setLine(i, 'account_id', o.id); }} fields={[
+                { name: 'parent_id', label: L.under, type: 'select', required: true, options: p.groups.map((g) => ({ value: g.id, label: g.label })) },
+                { name: 'name', label: L.name, required: true }, { name: 'name_ar', label: L.nameAr }, { name: 'code', label: L.code, dir: 'ltr', hint: L.codeAuto },
+              ]} />}</div>
             {p.side === 'purchase' && <select aria-label={L.costCode} value={l.cost_code_id} onChange={(e) => setLine(i, 'cost_code_id', e.target.value)}><option value="">—</option>{p.costCodes.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>}
             <input aria-label={L.qty} type="number" step="any" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} />
             <input aria-label={L.rate} type="number" step="any" inputMode="decimal" value={l.rate} onChange={(e) => setLine(i, 'rate', e.target.value)} />
