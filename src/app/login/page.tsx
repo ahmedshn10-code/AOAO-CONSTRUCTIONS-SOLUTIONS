@@ -11,7 +11,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="auth">
       <section className="board">
-        <div className="logo"><i />{T('appName')}</div>
+        <div className="logo"><i>A</i><span>AHSO<small>Construction ERP</small></span></div>
         <div>
           <h1>{T('tagline')}</h1>
           <p>{lang === 'ar' ? 'المستخلصات، مقاولي الباطن، العُهد، الضريبة والتقارير، في مكان واحد وبالعربي والإنجليزي.' : 'IPCs, subcontractors, petty cash, VAT and reports in one place, in Arabic and English.'}</p>

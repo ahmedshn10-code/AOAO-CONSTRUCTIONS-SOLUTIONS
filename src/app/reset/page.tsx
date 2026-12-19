@@ -15,7 +15,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="auth">
       <section className="board">
-        <div className="logo"><i />{T('appName')}</div>
+        <div className="logo"><i>A</i><span>AHSO<small>Construction ERP</small></span></div>
         <div><h1>{T('tagline')}</h1></div>
         <div className="tape" />
       </section>

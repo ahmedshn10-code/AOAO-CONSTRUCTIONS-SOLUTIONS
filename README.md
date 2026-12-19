@@ -1,4 +1,4 @@
-# AOAO ERP
+# AHSO Construction ERP
 
 Bilingual (Arabic / English) accounting and project finance for UAE contracting companies.
 Next.js 15 + Supabase (Postgres, Auth, Row Level Security).

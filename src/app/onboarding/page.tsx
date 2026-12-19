@@ -9,7 +9,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   return (
     <div className="auth">
       <section className="board">
-        <div className="logo"><i />{T('appName')}</div>
+        <div className="logo"><i>A</i><span>AHSO<small>Construction ERP</small></span></div>
         <div><h1>{T('newCompany')}</h1><p>{T('newCompanyP')}</p></div>
         <div className="tape" />
       </section>
