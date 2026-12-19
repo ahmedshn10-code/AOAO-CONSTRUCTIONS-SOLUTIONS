@@ -15,7 +15,7 @@ export default function PaymentForm(p: {
   const { L } = p;
   const router = useRouter();
   const startDoc = p.open.find((d) => d.id === p.doc);
-  const [h, setH] = useState({ contact_id: p.contact ?? '', bank_account_id: p.cash[0]?.id ?? '', project_id: startDoc?.project_id ?? '', pay_date: p.today, method: 'transfer', cheque_no: '', cheque_date: '', reference: '', memo: '', purpose: 'settle' });
+  const [h, setH] = useState({ contact_id: p.contact ?? '', bank_account_id: p.cash[0]?.id ?? '', project_id: startDoc?.project_id ?? '', pay_date: p.today, method: 'transfer', cheque_no: '', cheque_date: '', cheque_bank: '', reference: '', memo: '', purpose: 'settle' });
   const [amount, setAmount] = useState(startDoc ? String(startDoc.due) : '');
   const [alloc, setAlloc] = useState<Record<string, string>>(startDoc ? { [startDoc.id]: String(startDoc.due) } : {});
   const [err, setErr] = useState('');
@@ -24,6 +24,7 @@ export default function PaymentForm(p: {
   const used = r2(docs.reduce((s, d) => s + (Number(alloc[d.id]) || 0), 0));
   const amt = Number(amount) || 0;
   const set = (k: keyof typeof h, v: string) => setH((o) => ({ ...o, [k]: v }));
+  const isPdc = h.method === 'cheque' && !!h.cheque_date && h.cheque_date > h.pay_date;
 
   const autoAllocate = (total: number) => {
     let left = total; const a: Record<string, string> = {};
@@ -57,13 +58,15 @@ export default function PaymentForm(p: {
         <div className="fld"><label htmlFor="amt">{L.amount} *</label><input id="amt" type="number" step="0.01" min="0.01" inputMode="decimal" required value={amount} onChange={(e) => { setAmount(e.target.value); if (h.purpose === 'settle') autoAllocate(Number(e.target.value) || 0); }} /></div>
         <div className="fld"><label htmlFor="m">{L.method}</label><select id="m" value={h.method} onChange={(e) => set('method', e.target.value)}>{['transfer', 'cheque', 'cash', 'card'].map((m) => <option key={m} value={m}>{L[m === 'cash' ? 'cashPay' : m]}</option>)}</select></div>
         {h.method === 'cheque' && <>
-          <div className="fld"><label htmlFor="cn">{L.chequeNo}</label><input id="cn" value={h.cheque_no} onChange={(e) => set('cheque_no', e.target.value)} /></div>
+          <div className="fld"><label htmlFor="cn">{L.chequeNo}{isPdc ? ' *' : ''}</label><input id="cn" required={isPdc} value={h.cheque_no} onChange={(e) => set('cheque_no', e.target.value)} /></div>
           <div className="fld"><label htmlFor="cd">{L.chequeDate}</label><input id="cd" type="date" value={h.cheque_date} onChange={(e) => set('cheque_date', e.target.value)} /></div>
+          {p.kind === 'receipt' && <div className="fld"><label htmlFor="cb">{L.chequeBank}</label><input id="cb" value={h.cheque_bank} onChange={(e) => set('cheque_bank', e.target.value)} /></div>}
         </>}
         <div className="fld"><label htmlFor="pj">{L.project}</label><select id="pj" value={h.project_id} onChange={(e) => set('project_id', e.target.value)}><option value="">—</option>{p.projects.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
         <div className="fld"><label htmlFor="ref">{L.reference}</label><input id="ref" value={h.reference} onChange={(e) => set('reference', e.target.value)} /></div>
       </div>
 
+      {isPdc && <p className="note pdc">{L.pdcHint}</p>}
       {h.purpose === 'settle' && h.contact_id && (
         docs.length ? (
           <div className="tw"><table>

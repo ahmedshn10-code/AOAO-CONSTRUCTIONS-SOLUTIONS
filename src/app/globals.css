@@ -195,3 +195,14 @@ table.coa tr.off td{opacity:.55}
 table.coa td.acts{white-space:nowrap;display:flex;gap:6px;justify-content:flex-end}
 table.xm{font-size:13px}table.xm td,table.xm th{padding:6px 8px}
 .colog{height:38px;max-width:110px;object-fit:contain;border-radius:6px;background:#fff;padding:2px}
+
+/* cheques */
+.note.pdc{background:var(--ys);color:var(--y);border-radius:8px;padding:10px 12px;font-size:14px}
+.tag.b{background:var(--ys);color:var(--y)}
+.chq-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chq-act input[type=date]{min-height:34px;font-size:14px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.seg a{padding:7px 12px;text-decoration:none;font-size:14px;border-inline-end:1px solid var(--line)}
+.seg a:last-child{border-inline-end:0}
+.seg a.on{background:var(--y);color:#fff;font-weight:700}
+tr.late td{background:color-mix(in srgb,var(--red) 7%,var(--bg))}

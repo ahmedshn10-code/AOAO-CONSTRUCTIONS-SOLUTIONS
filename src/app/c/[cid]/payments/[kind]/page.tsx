@@ -10,9 +10,9 @@ export default async function Payments({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   const { sb, T, canPost } = await ctx(cid);
   const { data } = await sb.from('payments')
-    .select('id, number, pay_date, amount, method, cheque_no, cheque_date, purpose, reference, contacts(name), bank_accounts(name), projects(code), allocations(amount, docs(number))')
+    .select('id, number, pay_date, amount, method, cheque_no, cheque_date, cheque_status, purpose, reference, contacts(name), bank_accounts(name), projects(code), allocations(amount, docs(number))')
     .eq('company_id', cid).eq('kind', kind).order('pay_date', { ascending: false }).order('number', { ascending: false }).limit(300);
-  type R = { id: string; number: string; pay_date: string; amount: number; method: string; cheque_no: string | null; cheque_date: string | null; purpose: string; reference: string | null;
+  type R = { id: string; number: string; pay_date: string; amount: number; method: string; cheque_no: string | null; cheque_date: string | null; cheque_status: string | null; purpose: string; reference: string | null;
     contacts: { name: string } | null; bank_accounts: { name: string } | null; projects: { code: string } | null; allocations: { amount: number; docs: { number: string } | null }[] };
   let rows = (data ?? []) as unknown as R[];
   const q = (sp.q ?? '').trim().toLowerCase();
@@ -34,7 +34,7 @@ export default async function Payments({ params, searchParams }: { params: Promi
                 <td className="n" style={{ textAlign: 'start' }}>{r.pay_date}</td>
                 <td>{r.contacts?.name}{r.projects ? <span className="note"> · {r.projects.code}</span> : null}</td>
                 <td>{r.bank_accounts?.name}</td>
-                <td>{T((r.method === 'cash' ? 'cashPay' : r.method) as 'card')}{r.cheque_no ? <span className="note"> #{r.cheque_no}{r.cheque_date ? ` · ${r.cheque_date}` : ''}</span> : null}</td>
+                <td>{T((r.method === 'cash' ? 'cashPay' : r.method) as 'card')}{r.cheque_no ? <span className="note"> #{r.cheque_no}{r.cheque_date ? ` · ${r.cheque_date}` : ''}</span> : null}{r.cheque_status && <> <Link href={`/c/${cid}/cheques?s=all&q=${encodeURIComponent(r.cheque_no ?? '')}`} className={r.cheque_status === 'cleared' ? 'tag g' : r.cheque_status === 'bounced' ? 'tag o' : 'tag b'} style={{ textDecoration: 'none' }}>{T(r.cheque_status === 'pending' && kind === 'payment' ? 'st_pending_out' : (`st_${r.cheque_status}` as 'st_cleared'))}</Link></>}</td>
                 <td className="note">{r.allocations.map((a) => a.docs?.number).filter(Boolean).join(', ')}{r.purpose === 'settle' && Number(r.amount) - used > 0.004 ? ` · ${T('onAccount')} ${money(Number(r.amount) - used)}` : ''}</td>
                 <td className="n"><b>{money(r.amount)}</b></td>
                 <td>{canPost && <form action={deletePayment.bind(null, cid, kind, r.id)}><button className="btn sm del" type="submit">{T('del')}</button></form>}</td>

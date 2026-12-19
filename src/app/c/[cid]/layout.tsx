@@ -39,7 +39,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
           { icon: 'home', items: [['', T('dashboard')]] },
           { icon: 'sales', title: T('gSales'), items: [['docs/quotation', k('quotation')], ['docs/proforma', k('proforma')], ['docs/ipc', k('ipc')], ['docs/invoice', k('invoice')], ['docs/credit_note', k('credit_note')], ['payments/receipt', T('receipts')]] },
           { icon: 'buy', title: T('gPurchases'), items: [['docs/sc_ipc', k('sc_ipc')], ['docs/bill', k('bill')], ['docs/debit_note', k('debit_note')], ['docs/expense', k('expense')], ['expenses', T('companyExpenses')], ['payments/payment', T('payments')]] },
-          { icon: 'bank', title: T('gBooks'), items: [['banks', T('banks')], ['journals', T('journals')]] },
+          { icon: 'bank', title: T('gBooks'), items: [['banks', T('banks')], ['cheques', T('cheques')], ['journals', T('journals')]] },
           { icon: 'chart', title: T('gReports'), items: [['reports/pl', T('pl')], ['reports/bs', T('bs')], ['reports/projects', T('projectReport')], ['reports/aging', T('aging')], ['reports/statement', T('statement')], ['reports/ledger', T('ledger')], ['reports/vat', T('vatReturn')], ['reports/trial-balance', T('trialBalance')]] },
           { icon: 'gear', title: T('gSetup'), items: [['projects', T('projects')], ['contacts', T('contacts')], ['accounts', T('accounts')], ['settings', T('settings')]] },
         ]} />

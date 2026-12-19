@@ -23,7 +23,7 @@ The migrations were run against an in-memory Postgres with tests for: another co
 
 ## Setting it up (step by step)
 
-1. **Supabase**: open your project → SQL Editor → run the three files in `supabase/migrations/` in order (0001, 0002, 0003).
+1. **Supabase**: open your project → SQL Editor → run every file in `supabase/migrations/` in order (0001 … 0010). On an existing database, run only the new ones.
 2. **Supabase → Authentication → URL Configuration**: set Site URL to your Vercel address (for example `https://aoao.vercel.app`) and add `https://aoao.vercel.app/auth/callback` to Redirect URLs.
 3. **Vercel**: Add New → Project → import the GitHub repository. Under Environment Variables add:
    - `NEXT_PUBLIC_SUPABASE_URL` = Project URL from Supabase → Project Settings → API

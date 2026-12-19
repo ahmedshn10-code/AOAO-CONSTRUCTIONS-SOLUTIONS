@@ -243,7 +243,7 @@ export async function setDocStage(cid: string, id: string, stage: 'sent' | 'acce
 
 export type PaymentIn = {
   kind: string; purpose: string; contact_id: string; bank_account_id: string; project_id: string; pay_date: string; amount: number;
-  method: string; cheque_no: string; cheque_date: string; reference: string; memo: string; allocations: { doc_id: string; amount: number }[];
+  method: string; cheque_no: string; cheque_date: string; cheque_bank?: string; reference: string; memo: string; allocations: { doc_id: string; amount: number }[];
 };
 
 export async function savePayment(cid: string, p: PaymentIn): Promise<{ error?: string; id?: string }> {
@@ -259,6 +259,15 @@ export async function deletePayment(cid: string, kind: string, id: string) {
   const { error } = await sb.rpc('delete_payment', { p_id: id });
   revalidatePath(`/c/${cid}`, 'layout');
   back(`/c/${cid}/payments/${kind}`, error?.message);
+}
+
+export async function chequeAction(cid: string, id: string, action: 'deposit' | 'clear' | 'bounce', back_to: string, f: FormData) {
+  const sb = await supabaseServer();
+  const d = str(f, 'd');
+  const { error } = await sb.rpc('cheque_action', { p_id: id, p_action: action, p_date: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null });
+  revalidatePath(`/c/${cid}`, 'layout');
+  const path = back_to.startsWith(`/c/${cid}/cheques`) ? back_to : `/c/${cid}/cheques`;
+  back(path, error?.message);
 }
 
 // ---------- settings and people ----------
