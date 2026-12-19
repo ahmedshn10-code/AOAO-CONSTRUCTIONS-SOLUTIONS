@@ -3,7 +3,7 @@ import { getLang } from '@/lib/i18n';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'AOAO · Accounting for contractors',
+  title: 'AHSO Construction ERP',
   description: 'Bilingual accounting and project finance for UAE contracting companies.',
 };
 

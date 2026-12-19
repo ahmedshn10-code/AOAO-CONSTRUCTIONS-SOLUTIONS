@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 export type Lang = 'ar' | 'en';
 
 const D = {
-  appName: ['AOAO', 'AOAO'],
+  appName: ['AHSO Construction ERP', 'AHSO Construction ERP'],
   tagline: ['Accounting for contractors', 'محاسبة شركات المقاولات'],
   signIn: ['Sign in', 'تسجيل الدخول'],
   signUp: ['Create account', 'إنشاء حساب'],

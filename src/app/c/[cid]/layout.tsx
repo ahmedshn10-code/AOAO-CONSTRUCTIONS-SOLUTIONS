@@ -14,17 +14,17 @@ export default async function CompanyLayout({ children, params }: { children: Re
   return (
     <div className="app">
       <nav className="side" aria-label="Main">
-        <Link className="logo" href={`/c/${cid}`}><i />{T('appName')}</Link>
+        <Link className="logo" href={`/c/${cid}`}><i>A</i><span>AHSO<small>Construction ERP</small></span></Link>
         <Nav cid={cid} groups={[
-          { items: [['', T('dashboard')]] },
-          { title: T('gSales'), items: [['docs/quotation', k('quotation')], ['docs/proforma', k('proforma')], ['docs/ipc', k('ipc')], ['docs/invoice', k('invoice')], ['docs/credit_note', k('credit_note')], ['payments/receipt', T('receipts')]] },
-          { title: T('gPurchases'), items: [['docs/sc_ipc', k('sc_ipc')], ['docs/bill', k('bill')], ['docs/debit_note', k('debit_note')], ['docs/expense', k('expense')], ['expenses', T('companyExpenses')], ['payments/payment', T('payments')]] },
-          { title: T('gBooks'), items: [['banks', T('banks')], ['journals', T('journals')]] },
-          { title: T('gReports'), items: [['reports/pl', T('pl')], ['reports/bs', T('bs')], ['reports/projects', T('projectReport')], ['reports/aging', T('aging')], ['reports/statement', T('statement')], ['reports/ledger', T('ledger')], ['reports/vat', T('vatReturn')], ['reports/trial-balance', T('trialBalance')]] },
-          { title: T('gSetup'), items: [['projects', T('projects')], ['contacts', T('contacts')], ['accounts', T('accounts')], ['settings', T('settings')]] },
+          { icon: 'home', items: [['', T('dashboard')]] },
+          { icon: 'sales', title: T('gSales'), items: [['docs/quotation', k('quotation')], ['docs/proforma', k('proforma')], ['docs/ipc', k('ipc')], ['docs/invoice', k('invoice')], ['docs/credit_note', k('credit_note')], ['payments/receipt', T('receipts')]] },
+          { icon: 'buy', title: T('gPurchases'), items: [['docs/sc_ipc', k('sc_ipc')], ['docs/bill', k('bill')], ['docs/debit_note', k('debit_note')], ['docs/expense', k('expense')], ['expenses', T('companyExpenses')], ['payments/payment', T('payments')]] },
+          { icon: 'bank', title: T('gBooks'), items: [['banks', T('banks')], ['journals', T('journals')]] },
+          { icon: 'chart', title: T('gReports'), items: [['reports/pl', T('pl')], ['reports/bs', T('bs')], ['reports/projects', T('projectReport')], ['reports/aging', T('aging')], ['reports/statement', T('statement')], ['reports/ledger', T('ledger')], ['reports/vat', T('vatReturn')], ['reports/trial-balance', T('trialBalance')]] },
+          { icon: 'gear', title: T('gSetup'), items: [['projects', T('projects')], ['contacts', T('contacts')], ['accounts', T('accounts')], ['settings', T('settings')]] },
         ]} />
         <div className="sp" />
-        <form action={signOut}><button className="btn sm" type="submit" style={{ width: '100%', background: 'transparent', color: '#d6d6d0', borderColor: '#333' }}>{T('signOut')}</button></form>
+        <form action={signOut}><button className="btn sm out" type="submit">{T('signOut')}</button></form>
       </nav>
       <div className="main">
         <header className="top">
