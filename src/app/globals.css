@@ -206,3 +206,15 @@ table.xm{font-size:13px}table.xm td,table.xm th{padding:6px 8px}
 .seg a:last-child{border-inline-end:0}
 .seg a.on{background:var(--y);color:#fff;font-weight:700}
 tr.late td{background:color-mix(in srgb,var(--red) 7%,var(--bg))}
+
+/* quick add */
+.qsel{display:flex;gap:6px;align-items:stretch}
+.qsel>select{flex:1;min-width:0}
+.qadd{flex:none;width:40px;min-height:40px;border:1px dashed color-mix(in srgb,var(--y) 55%,var(--line));background:var(--ys);color:var(--y);border-radius:8px;font-size:20px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center}
+.qadd:hover{background:var(--y);color:#fff;border-style:solid}
+.drow .qadd{width:34px;min-height:34px;font-size:18px}
+.qdlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 24px 60px rgb(15 23 42/.3)}
+.qdlg::backdrop{background:rgb(15 23 42/.45)}
+.qdlg form{padding:18px 20px 20px;border-top:4px solid var(--y)}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.qhead h2{margin:0}

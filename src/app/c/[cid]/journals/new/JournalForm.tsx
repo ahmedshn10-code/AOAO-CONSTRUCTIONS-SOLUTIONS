@@ -1,14 +1,16 @@
 'use client';
 import { useState, useTransition } from 'react';
+import QuickAdd from '../../QuickAdd';
 import { useRouter } from 'next/navigation';
-import { postJournal } from '@/app/actions';
+import { postJournal, quickAccount } from '@/app/actions';
 
 type Opt = { id: string; label: string };
 type Line = { account_id: string; debit: string; credit: string; project_id: string; contact_id: string };
 const blank = (): Line => ({ account_id: '', debit: '', credit: '', project_id: '', contact_id: '' });
 const fmt = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function JournalForm(props: { cid: string; today: string; initialType: string; labels: Record<string, string>; accounts: Opt[]; projects: Opt[]; contacts: Opt[] }) {
+export default function JournalForm(props: { cid: string; today: string; initialType: string; labels: Record<string, string>; accounts: Opt[]; groups: Opt[]; projects: Opt[]; contacts: Opt[] }) {
+  const [accounts, setAccounts] = useState<Opt[]>(props.accounts);
   const L = props.labels;
   const router = useRouter();
   const [date, setDate] = useState(props.today);
@@ -50,7 +52,12 @@ export default function JournalForm(props: { cid: string; today: string; initial
         <div className="jrow jhead"><span>{L.account}</span><span>{L.debit}</span><span>{L.credit}</span><span>{L.project}</span><span>{L.contact}</span><span /></div>
         {lines.map((l, i) => (
           <div className="jrow" key={i}>
-            <select className="ja" aria-label={L.account} value={l.account_id} onChange={(e) => set(i, 'account_id', e.target.value)}><option value="">—</option>{props.accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
+            <div className="qsel ja"><select aria-label={L.account} value={l.account_id} onChange={(e) => set(i, 'account_id', e.target.value)}><option value="">—</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
+              <QuickAdd saveLabel={L.save} cancelLabel={L.cancel} addLabel={L.quickAdd} title={L.newAccount} save={(d) => quickAccount(props.cid, d)}
+                onAdded={(o) => { setAccounts((a) => [...a, o].sort((x, y) => x.label.localeCompare(y.label))); set(i, 'account_id', o.id); }} fields={[
+                  { name: 'parent_id', label: L.under, type: 'select', required: true, options: props.groups.map((g) => ({ value: g.id, label: g.label })) },
+                  { name: 'name', label: L.name, required: true }, { name: 'name_ar', label: L.nameAr }, { name: 'code', label: L.code, dir: 'ltr', hint: L.codeAuto },
+                ]} /></div>
             <input aria-label={L.debit} type="number" step="0.01" min="0" inputMode="decimal" value={l.debit} onChange={(e) => set(i, 'debit', e.target.value)} />
             <input aria-label={L.credit} type="number" step="0.01" min="0" inputMode="decimal" value={l.credit} onChange={(e) => set(i, 'credit', e.target.value)} />
             <select aria-label={L.project} value={l.project_id} onChange={(e) => set(i, 'project_id', e.target.value)}><option value="">—</option>{props.projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>

@@ -3,7 +3,8 @@ import { ctx, today } from '@/lib/company';
 import PaymentForm from './PaymentForm';
 
 const LABELS = ['newReceipt', 'newPayment', 'customer', 'vendor', 'purpose', 'settle', 'advance', 'date', 'bankOrCash', 'amount', 'method', 'transfer', 'cheque', 'cashPay', 'card',
-  'chequeNo', 'chequeDate', 'chequeBank', 'pdcHint', 'project', 'reference', 'number', 'dueDate', 'due', 'allocate', 'allocated', 'noOpenDocs', 'onAccount', 'advanceReceiptHint', 'advancePaymentHint', 'memo', 'saveAndPost'] as const;
+  'chequeNo', 'chequeDate', 'chequeBank', 'pdcHint', 'project', 'reference', 'number', 'dueDate', 'due', 'allocate', 'allocated', 'noOpenDocs', 'onAccount', 'advanceReceiptHint', 'advancePaymentHint', 'memo', 'saveAndPost',
+  'save', 'cancel', 'quickAdd', 'newCustomer', 'newVendor', 'newProject', 'newCashAcc', 'vendorKind', 'subcontractor', 'supplier', 'name', 'trn', 'phone', 'code', 'contract', 'type', 'petty', 'bankAccount', 'bankName', 'iban', 'custodian'] as const;
 
 export default async function NewPayment({ params, searchParams }: { params: Promise<{ cid: string; kind: string }>; searchParams: Promise<{ contact?: string; doc?: string }> }) {
   const { cid, kind } = await params;
