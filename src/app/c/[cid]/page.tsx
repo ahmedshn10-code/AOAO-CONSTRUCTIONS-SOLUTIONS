@@ -13,7 +13,7 @@ export default async function Dashboard({ params }: { params: Promise<{ cid: str
   const to = today();
   const month = `${to.slice(0, 7)}-01`;
   const quarter = `${to.slice(0, 4)}-${String(Math.floor((Number(to.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
-  const [{ data: bal }, { data: docsRaw }, { data: pays }, { data: banks }, { data: projects }, { data: contacts }, { data: people }, { count: journals }, { data: vatLines }] = await Promise.all([
+  const [{ data: bal }, { data: docsRaw }, { data: pays }, { data: banks }, { data: projects }, { data: contacts }, { data: people }, { count: journals }, { data: pdc }, { data: vatLines }] = await Promise.all([
     sb.rpc('account_balances', { p_company: cid, p_from: `${to.slice(0, 4)}-01-01`, p_to: to }),
     sb.from('doc_list').select('id, kind, number, status, doc_date, due_date, total, due, contact_name').eq('company_id', cid).neq('status', 'draft').order('doc_date', { ascending: false }).limit(5000),
     sb.from('payments').select('kind, amount').eq('company_id', cid).gte('pay_date', month),
@@ -22,6 +22,7 @@ export default async function Dashboard({ params }: { params: Promise<{ cid: str
     sb.from('contacts').select('kind').eq('company_id', cid),
     sb.rpc('company_people', { p_company: cid }),
     sb.from('journal_entries').select('id', { count: 'exact', head: true }).eq('company_id', cid).in('source_type', ['manual', 'opening']),
+    sb.from('payments').select('id, kind, cheque_no, cheque_date, amount, contacts(name)').eq('company_id', cid).in('cheque_status', ['pending', 'deposited']).order('cheque_date').limit(500),
     sb.from('doc_lines').select('vat, docs!inner(kind, status, doc_date)').eq('company_id', cid).eq('docs.status', 'posted').gte('docs.doc_date', quarter).lte('docs.doc_date', to).limit(20000),
   ]);
 
@@ -44,6 +45,10 @@ export default async function Dashboard({ params }: { params: Promise<{ cid: str
   const in14 = new Date(Date.parse(`${to}T00:00:00Z`) + 14 * 864e5).toISOString().slice(0, 10);
   const dueSoon = docs.filter((d) => d.status === 'posted' && (d.kind === 'bill' || d.kind === 'sc_ipc') && Number(d.due) > 0 && d.due_date && d.due_date <= in14)
     .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''));
+
+  const in7 = new Date(Date.parse(`${to}T00:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
+  const chqSoon = ((pdc ?? []) as unknown as { id: string; kind: string; cheque_no: string | null; cheque_date: string | null; amount: number; contacts: { name: string } | null }[])
+    .filter((r) => r.cheque_date && r.cheque_date <= in7);
 
   const P = (pays ?? []) as { kind: string; amount: number }[];
   const received = P.filter((p) => p.kind === 'receipt').reduce((s, p) => s + Number(p.amount), 0);
@@ -98,11 +103,15 @@ export default async function Dashboard({ params }: { params: Promise<{ cid: str
   return (
     <>
       <div className="head"><h1>{T('dashboard')}</h1></div>
-      {(waiting.length > 0 || dueSoon.length > 0) && (
+      {(waiting.length > 0 || dueSoon.length > 0 || chqSoon.length > 0) && (
         <div className="alerts">
           {waiting.length > 0 && canPost && (
             <div className="alert"><b>{T('waitingApproval')} ({waiting.length})</b>
               {waiting.slice(0, 5).map((w) => <Link key={w.id} href={`${c}/docs/${w.kind}/${w.id}`}>{w.number} · {w.contact_name} · {money(w.total)}</Link>)}</div>
+          )}
+          {chqSoon.length > 0 && (
+            <div className="alert"><b><Link href={`${c}/cheques`}>{T('chequesDue')} ({chqSoon.length})</Link></b>
+              {chqSoon.slice(0, 5).map((r) => <Link key={r.id} href={`${c}/cheques`} className={r.cheque_date! < to ? 'neg' : undefined}>{r.cheque_date} · {T(r.kind === 'receipt' ? 'chqReceived' : 'chqIssued')} #{r.cheque_no} · {r.contacts?.name} · {money(r.amount)}</Link>)}</div>
           )}
           {dueSoon.length > 0 && (
             <div className="alert"><b>{T('dueSoon')} ({dueSoon.length})</b>
